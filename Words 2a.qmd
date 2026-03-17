@@ -1,0 +1,273 @@
+---
+title: "Text: Words 2a"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| include: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(wordcloud)
+library(tm)
+library(tidytext)
+library(SnowballC)
+RandJ0 <- read_file("Romeo and Juliet Entire Play.txt")
+RandJ <- readRDS("RandJ.rds")
+```
+
+## Announcements
+
+-   Today
+
+    -   RTD - [R Graph Gallery](https://r-graph-gallery.com/) and [Shiny R Gallery](https://shiny.posit.co/r/gallery/)
+    -   Shiny Project - discuss project and proposals
+    -   Review HW#4
+    -   Additional `revealjs` options
+    -   Finish *Words* - tidytext, n-grams, examples, your turn
+
+::: fragment
+-   Upcoming
+
+    -   Homework #5 due next week
+    -   Student RTDs start this week
+    -   Shiny Project - proposals due Feb 24, sign up for meeting on [Calendly](https://calendly.com/michael-posner-villanova/30min?month=2026-03)
+    -   All updates are on [Course Schedule](https://docs.google.com/spreadsheets/d/13UT1vMFEq7i9lbCRn3oJHxcETX6mX2Y_ZzwLfuEONck/edit?gid=1434090072#gid=1434090072)
+:::
+
+<!-- ## Grad Add -->
+
+<!-- -   RTDs - `options` (Tianna), `ggExtra` (John), `ggrepel` (Will) -->
+
+<!-- -   Shiny Project - discuss project and proposals ([Shiny gallery](https://shiny.posit.co/r/gallery/)) -->
+
+<!-- -   start *Text Mining* - Sentiment Analysis -->
+
+## RTD
+
+[R Graph Gallery](https://r-graph-gallery.com/)
+
+[R Shiny Gallery](https://shiny.posit.co/r/gallery/)
+
+## Code Reveal Options (*revealjs*)
+
+::: fragment
+With `eval=f` then `echo=f` (two chunks)
+:::
+
+::: fragment
+```{r attr.output=NULL}
+#| eval: false
+mean(c(1,2,3))
+```
+:::
+
+::: fragment
+```{r attr.output=NULL}
+#| echo: false
+mean(c(1,2,3))
+```
+:::
+
+::: fragment
+With `attr.output='class="fragment"'` (one chunk)
+:::
+
+::: fragment
+```{r}
+mean(c(1,2,3))
+```
+:::
+
+::: fragment
+Can't set it in YAML, but can use set `knitr::opts_chunk$set(attr.output = 'class="fragment"')` Then use `attr.output=NULL` in the chunk options to stifle it...
+:::
+
+## What is *CSS*?
+
+-   CSS
+    -   Stands for Cascading Style Sheets
+    -   It controls how things look on a website
+    -   Defines structure and content
+
+::: fragment
+-   In Quarto
+    -   Create `styles.css` in your default directory
+    -   Add `css: styles.css` to your YAML, in the revealjs section
+    -   See example
+:::
+
+## *tidy* ![](https://raw.githubusercontent.com/rstudio/hex-stickers/main/PNG/tidyverse.png){width="100"} ![](https://raw.githubusercontent.com/rstudio/hex-stickers/main/PNG/tidyr.png){width="100"}
+
+What is "tidy" data? ([Wickham 2014](https://www.jstatsoft.org/article/view/v059i10))
+
+::: fragment
+-   Each variable in its own column
+-   Each observation (case) in its own row
+-   Each value in its own cell
+:::
+
+:::::: fragment
+::::: columns
+::: column
+[`tidytext` package](https://www.tidytextmining.com/tidytext.html)
+
+-   Format: table with one-token-per-row
+-   Goal: simplify text mining using tidy principles
+:::
+
+::: column
+![](images/Text%20Mining%20witth%20R.png){fig-align="center" width="200"}
+:::
+:::::
+::::::
+
+## Stopwords (Recall)
+
+```{r attr.output=NULL}
+tm::stopwords()
+```
+
+::: fragment
+```{r}
+tm::stopwords() |> length()
+```
+:::
+
+## Stopwords 2
+
+```{r}
+tidytext::stop_words  # is an object, tm::stopwords is a function
+```
+
+::: fragment
+Which lexicon's are present?
+:::
+
+## Stopwords 3
+
+```{r}
+stop_words |> count(lexicon)
+```
+
+::: fragment
+What is a Lexicon?
+:::
+
+## Lexicon {.smaller}
+
+::: incremental
+-   (Merriam-Webster 1) a book containing an alphabetical arrangement of the words in a language and their definitions
+-   (Merriam-Webster 2a) the vocabulary of a language, an individual speaker or group of speakers, or a subject
+-   (Merrian-Webster 2b) the total stock of morphemes in a language
+-   (Merrian-Webster 3) repertoire, inventory
+-   (Morpheme, Merriam-Webster) a distinctive collocation of phonemes (such as the free form pin or the bound form -s of pins) having no smaller meaningful parts
+-   (Wikipedia) A lexicon (pl. lexicons, rarely lexica) is the vocabulary of a language or branch of knowledge (such as nautical or medical). In linguistics, a lexicon is a language's inventory of lexemes.
+-   (Lexeme, Wikipedia) A lexeme is a unit of lexical meaning that underlies a set of words that are related through inflection
+-   (Inflection, Wikipedia) Inflection (less commonly, inflexion) is a process of word formation in which a word is modified to express different grammatical categories such as tense, case, voice, aspect, person, number, gender, mood, animacy, and definiteness
+-   (for us) In data science, a lexicon is a pre-defined vocabulary database of terms (and relationships).
+-   References - [onix](http://www.lextek.com/manuals/onix/stopwords1.html), [SMART](https://www.jmlr.org/papers/volume5/lewis04a/lewis04a.pdf) (2004), and [snowball](http://snowball.tartarus.org/algorithms/english/stop.txt)
+-   But what are the differences?...
+:::
+
+## Stopwords 4
+
+```{r}
+#| code-line-numbers: "2-3"
+stop_words |>
+  pivot_wider(names_from = lexicon,
+              values_from = lexicon)
+```
+
+::: fragment
+How to unnest?
+:::
+
+## `unnest`
+
+```{r}
+#| code-line-numbers: "4"
+stop_words |>
+  pivot_wider(names_from = lexicon,
+              values_from = lexicon) |>
+  unnest() |>
+  head()
+```
+
+::: fragment
+Did we get it right? Always check...
+:::
+
+## `unnest` 2
+
+```{r}
+#| code-line-numbers: "4-7"
+stop_words |>
+  pivot_wider(names_from = lexicon, values_from = lexicon) |>
+  unnest() |>
+  summarize(
+    across(
+      c(SMART, onix, snowball),
+      ~sum(!is.na(.x))  ))
+```
+
+::: fragment
+```{r}
+stop_words |> count(lexicon)
+```
+:::
+
+::: fragment
+Uh oh! What happened?
+:::
+
+## `unnest` issues
+
+```{r}
+stop_words |> pivot_wider(names_from = lexicon, values_from = lexicon) |>
+  unnest_wider(c(SMART, onix, snowball),
+               names_sep = "_") |>
+  summarize(across(is.character, ~sum(!is.na(.x))))
+```
+
+::: fragment
+```{r}
+stop_words |> janitor::get_dupes()
+```
+:::
+
+::: fragment
+```{r}
+#| code-line-numbers: "2"
+stop_words |>
+  distinct() |>
+  janitor::get_dupes()
+```
+:::
+
+## `unnest` corrected
+
+```{r}
+#| code-line-numbers: "2"
+stop_words |>
+  distinct() |>
+  pivot_wider(names_from = lexicon, values_from = lexicon) |>
+  unnest_wider(c(SMART, onix, snowball), names_sep = "_") |>
+  summarize(across(is.character, ~sum(!is.na(.x))))
+```
+
+::: fragment
+```{r}
+stop_words |> distinct() |> count(lexicon)
+```
+:::

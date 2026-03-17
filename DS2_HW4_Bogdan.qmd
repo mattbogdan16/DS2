@@ -1,0 +1,165 @@
+---
+title: "Text: Words 2"
+author: "Data Science 2"
+editor: visual
+format:
+  html:
+    embed-resources: true
+    code-fold: true  # new
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+library(tidyverse)
+library(rvest)
+library(wordcloud)
+library(tm)
+library(tidytext)
+library(SnowballC)
+```
+
+# Romeo and Juliet
+
+"Oh Romeo, Romeo, wherefore art thou Romeo?"
+
+Full script - <http://shakespeare.mit.edu/romeo_juliet/full.html>
+
+Let's explore...
+
+1.  Whose name appears more often, Romeo or Juliet?
+2.  Perform "pre-cleaning" on the file to remove extraneous characters.
+3.  Identify which word appears most often in the text
+
+# Read in Romeo and Juliet
+
+### Option 1 - from file
+
+```{r}
+# RandJ0 <- read_file("Romeo and Juliet Entire Play.txt")
+```
+
+### Option 2 - directly
+
+```{r}
+RandJ1 <- "http://shakespeare.mit.edu/romeo_juliet/full.html" |> 
+  read_html() |> 
+  html_text2() 
+
+stopwords_ws <- readRDS("stopwords_ws(1).rds")
+```
+
+# Term Frequency
+
+Whose name appears more often, Romeo or Juliet?
+
+```{r}
+romeo_count  <- str_count(RandJ1, "Romeo")
+juliet_count <- str_count(RandJ1, "Juliet")
+romeo_count
+juliet_count
+```
+
+"Romeo" appears 131 times and "Juliet" appears 49, before any cleaning has been done.
+
+# Pre-cleaning / Tokenize
+
+Perform "pre-cleaning" on the file to remove extraneous characters.
+
+```{r}
+clean_rj <- RandJ1 |> 
+  str_replace("Shakespeare homepage", "") |> #to remove first few words
+  str_replace("Entire play", "") |> #to remove first few words
+  str_replace_all("[A-Z]{2,}", " ") |> #to remove all instance of names in all caps
+  str_to_lower() |> 
+  str_replace_all("'", "") |> 
+  str_replace_all("[^a-z\\s]", " ") |> 
+  str_squish()
+```
+
+```{r}
+# clean_rj <- RandJ1 |> 
+#   str_replace("Shakespeare homepage", "") |> #to remove first few words
+#   str_replace("Entire play", "") |> #to remove first few words
+#   str_trim(gsub("[A-Z]{2,}","", RandJ1)) |> #to remove all instance of names in all caps 
+#   str_to_lower() |> 
+#   str_replace_all("'", "") |> 
+#   str_replace_all("[^a-z\\s]", " ") |> 
+#   str_squish()
+```
+
+```{r}
+# writeLines(RandJ1)
+```
+
+```{r}
+view(clean_rj)
+view(RandJ1)
+```
+
+Recount for Romeo and Juliet after cleaning
+
+```{r}
+romeo_count  <- str_count(clean_rj, "romeo")
+juliet_count <- str_count(clean_rj, "juliet")
+
+# 4. Display results
+romeo_count
+juliet_count
+```
+
+# Wordcloud
+
+In case we get here during in-class coding and you want to access what I have, here are two rds files...that I'll talk about when we get here.
+
+Using only words that appeared more than 15 times and including stop words
+
+```{r}
+freq_filt <- clean_rj |>
+  str_split("\\s+") |>
+  unlist() |>
+  table() |>
+  (\(x) x[x > 15])()
+
+wordcloud(names(freq_filt), freq_filt)
+
+top10 <- sort(freq_filt, decreasing = TRUE)[1:10]
+top10
+```
+
+```{r}
+
+words <- unlist(str_split(clean_rj, "\\s+"))
+words_no_stop <- words[ !words %in% stopwords_ws ]
+clean_rj_no_stop <- str_c(words_no_stop, collapse = " ")
+
+words <- unlist(str_split(clean_rj_no_stop, "\\s+"))
+unique_words <- unique(words)
+unique_words
+```
+
+```{r}
+freq_filt <- clean_rj_no_stop |>
+  str_split("\\s+") |>
+  unlist() |>
+  table() |>
+  (\(x) x[x > 15])()
+
+wordcloud(names(freq_filt), freq_filt)
+
+top10 <- sort(freq_filt, decreasing = TRUE)[1:10]
+top10
+```
+
+Does not seem like much changes
+
+```{r}
+#RandJ <- readRDS("RandJ.rds")
+
+```
+
+# n-grams
+
+# Visualization of n-grams

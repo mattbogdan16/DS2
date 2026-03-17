@@ -1,0 +1,175 @@
+---
+title: "Text: Words 2b"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| include: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(wordcloud)
+library(tm)
+library(tidytext)
+library(SnowballC)
+RandJ0 <- read_file("Romeo and Juliet Entire Play.txt")
+RandJ <- readRDS("RandJ.rds")
+```
+
+## Romeo and Juliet (Recall)
+
+Recall from Romeo and Juliet
+
+```{r}
+RandJ0 <- read_file("Romeo and Juliet Entire Play.txt")
+RandJ0 |>  str_sub(1,500)
+RandJ_df0 <- RandJ0 |> data.frame(text=_)
+RandJ_df0
+stopwords_ws <- readRDS("stopwords_ws.rds")
+```
+
+::: fragment
+Reminder to do any cleaning of data first!
+:::
+
+## Unnest Tokens
+
+Use `tidytext::unnest_tokens` - a faster / cleaner way of tokenization...
+
+```{r}
+RandJ_df0  |>
+  unnest_tokens(  # needs to be in data frame format
+    word,  # output - new variable name
+    text   # input - name of variable to split
+  )
+```
+
+## Unnest Tokens 2
+
+You can set the splitting value. This would be the same as `str_split("\\s+")`
+
+```{r}
+RandJ_df0  |>
+  unnest_tokens(word,
+                text,
+                stringr::str_split, pattern = "\\s+")
+```
+
+## Unnest Lines
+
+```{r}
+RandJ_df0  |>
+  unnest_tokens(line, text, "lines") |>  # splits on line return
+  head(10)
+```
+
+## Unnest Acts (using regex)
+
+```{r}
+RandJ_df0  |>
+  unnest_tokens(act, text, "regex", pattern = "(?=ACT)")   # before each ACT
+```
+
+## Unnest Sentences
+
+```{r}
+RandJ_df0  |>
+  unnest_tokens(sentence, text, "sentences") |>
+  head(10)
+```
+
+## RandJ Sentences - Alternate Tokenization
+
+```{r}
+RandJ_sentences0 <- RandJ0 |>
+  str_split("\n") |>
+  unlist() |>
+  str_squish() |>
+  data.frame(text = _) |>
+  filter(str_length(text) > 0) |>
+  filter(word(text,1) != str_to_upper(word(text,1))) |>
+  filter(str_sub(text,1,1) != "/", str_sub(text,-1) != "/") |>
+  mutate(text2 = str_remove_all(text,"\\[.*\\]")) |>
+  pull(text2) |> 
+  data.frame(lines = _)
+RandJ_sentences0 |> head(10)
+```
+
+## RandJ Sentences 2
+
+Add
+
+```{r}
+RandJ_sentences0 |>
+  mutate(end_sentence = str_detect(lines, "\\.$"),
+         group = cumsum(end_sentence))
+```
+
+::: fragment
+...but the groups are not labeled correctly
+:::
+
+## RandJ Sentences 3
+
+```{r}
+RandJ_sentences0 |>
+  mutate(end_sentence = str_detect(lines, "\\.$"),
+         group0 = cumsum(end_sentence),
+         line_num = group0 |> lag(1))
+```
+
+::: fragment
+...but now we messed up the first row...
+:::
+
+## RandJ Sentences 4
+
+```{r}
+RandJ_sentences0 |>
+  mutate(end_sentence = str_detect(lines, "\\.$"),
+         group0 = cumsum(end_sentence),
+         line_num = group0 |> lag(1) |> replace(1,0))
+```
+
+::: fragment
+Great...now we need to combine lines into one...
+:::
+
+## RandJ Sentences 5
+
+```{r}
+#| code-line-numbers: "2|3-4"
+RandJ_sentences0 |>
+  mutate(line_num = lines |> str_detect("\\.$") |> cumsum() |> lag(1) |> replace(1,0)) |> 
+  group_by(line_num) |>
+  summarize(sentence = lines |> str_to_lower() |> str_c(collapse = " ")) |> 
+  select(-line_num)
+```
+
+## RandJ Sentences 6
+
+Including all punctuation
+
+```{r}
+#| code-line-numbers: "2"
+RandJ_sentences <- RandJ_sentences0 |>
+  mutate(line_num = lines |> str_detect("[\\.\\!\\?]$") |> cumsum() |> lag(1) |> replace(1,0)) |> 
+  group_by(line_num) |>
+  summarize(sentence = lines |> str_to_lower() |> str_c(collapse = " ")) |> 
+  select(-line_num)
+RandJ_sentences
+```
+
+::: fragment
+What is your sensibility check here?
+:::

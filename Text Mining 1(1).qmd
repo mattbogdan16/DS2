@@ -1,0 +1,891 @@
+---
+title: "Text: Text Mining 1"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    slide-number: true
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| echo: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(tidytext)
+library(bardr)  # not on cran, so you need to install from github site (see below)
+library(textdata)  # for NRC Emotions
+```
+
+<!-- ## Announcements -->
+
+<!-- -   Today -->
+
+<!--     -   RTD - code efficiency (Joey) -->
+
+<!--     -   Finish *Words* - Castro (Enron moved to later) -->
+
+<!--     -   *Text Mining* 1 - Sentiment Analysis -->
+
+<!-- ::: fragment -->
+
+<!-- -   Upcoming -->
+
+<!--     -   Homework #5 due Tue -->
+
+<!--     -   Shiny Project - proposals due Feb 24, sign up for meeting on [Calendly](https://calendly.com/michael-posner-villanova/30min?month=2026-03) -->
+
+<!--     -   All course schedule updates are on [Course Schedule](https://docs.google.com/spreadsheets/d/13UT1vMFEq7i9lbCRn3oJHxcETX6mX2Y_ZzwLfuEONck/edit?gid=1434090072#gid=1434090072) -->
+
+<!-- ::: -->
+
+## Announcements
+
+-   Today
+
+    -   RTD - `scales`/`fonts` (Josh) & `ggthemes` (Keara), `explore` (Uzair)
+    -   Review Homework #5
+    -   *Text Mining 1* - Sentiment Analysis
+    -   *Text Mining 2* - TF-IDF / Topic Analysis (start?)
+
+::: fragment
+-   Upcoming
+
+    -   Homework #6 due Tue
+    -   Shiny Project - proposals due Feb 24, sign up for meeting on [Calendly](https://calendly.com/michael-posner-villanova/30min?month=2026-03)
+    -   All course schedule updates are on [Course Schedule](https://docs.google.com/spreadsheets/d/13UT1vMFEq7i9lbCRn3oJHxcETX6mX2Y_ZzwLfuEONck/edit?gid=1434090072#gid=1434090072)
+:::
+
+## Overview - Text Mining
+
+-   Sentiment Analysis (*Text Mining 1*)
+
+    -   Sample Data
+    -   Sentiment Analysis
+    -   Shakespeare Sentiment
+    -   Emotion Analysis
+    -   Sentiment Negation/Reversal
+
+-   Topic Analysis (*Text Mining 2*)
+
+    -   TF-IDF (Term Frequency - Inverse Document Frequency)
+    -   LDA (Latent Dirichlet Allocation)
+
+## Sentiment Data
+
+Classify each of these statements as "positive" or "negative":
+
+```{r}
+sample_text <- c(
+  "You're awesome and I love you", 
+  "I hate and hate and hate. So angry. Die!", 
+  "Impressed and amazed: you are peerless in your achievement of unparalleled mediocrity.",
+  "Woot I finally got an iPod with video :)  :)",
+  "It certainly is a sin and a shame that they are not eaten at the right time, and I have had several vicious scarring fights this summer",
+  "What do you mean by that?!?")
+```
+
+## Tokenizing
+
+```{r}
+sample_text |> 
+  data.frame(line = _) |> 
+  unnest_tokens(word, line) |>    # tokenize
+  head(10)  # restricted for presentation
+```
+
+::: fragment
+Bad choice...loses sentence structure and different statements
+:::
+
+## Sentiment Data Frame
+
+```{r}
+sample_df <- sample_text |> 
+  data.frame(line = _) |> # convert to data.frame
+  mutate(num = row_number()) |>  # add row number
+  select(num, line)  # reorder
+sample_df
+```
+
+## Tokenizing w/ Line Identifier
+
+```{r}
+sample_words <- sample_df |> 
+  unnest_tokens(word, line)   # reshape data, Keep num variable
+sample_words
+```
+
+## Classification Techniques
+
+-   Rule-based
+
+    -   If...then (Ex: If student and age==”youth” then buycomputer==”yes”)
+    -   If it is an “antecedent” or “precondition”, then it is “consequent”
+
+::: fragment
+-   Supervised technique (Naïve Bayes, Random Forest)
+
+    -   1 - pre-classified instances on test dataset to train dataset
+    -   2 - cross-validation on evaluation dataset
+    -   3 - apply classifier
+    -   accuracies are low - \<50% in some cases
+:::
+
+::: fragment
+-   Lexicon-based (performed best in test cases)
+
+    -   NRC or EmoLex for Emotions:
+    -   Links to 8 emotions
+    -   14,182 words (lexicons) by crowdsourcing
+:::
+
+## Sentiment
+
+Identify **words** from the sample data that are "positive" or "negative"
+
+```{r attr.output=NULL}
+sample_text
+```
+
+## Sentiment Words
+
+Create a list of positive and negative words
+
+```{r}
+pos_words <- c("love","awesome","impressed", "woot")  # positive words
+# pos_words <- c("love","awesome","impressed", "woot", ":)")  # positive words (alt)
+neg_words <- c("hate", "sin", "shame", "vicious", "scarring", "fights")  # negative words
+```
+
+::: fragment
+We will read in a real one later
+:::
+
+## Sentiment Score
+
+Calculate:
+
+-   positive score = number of positive words
+-   negative score = number of negative words
+-   sentiment score = positive score - negative score
+
+::: fragment
+```{r}
+sample_words %>%
+  mutate(pos_word = word %in% pos_words,
+         neg_word= word %in% neg_words)
+```
+:::
+
+## Sentiment Score 2
+
+Calculate Sentiment Scores
+
+```{r}
+#| code-line-numbers: "4|5-7|8"
+sample_words %>%
+  mutate(pos_word = word %in% pos_words,
+         neg_word= word %in% neg_words) |> 
+  group_by(num) |> 
+  summarize(pos_score = sum(pos_word),
+            neg_score = sum(neg_word),
+            sent_score = pos_score - neg_score) |> 
+  left_join(sample_df, by = "num")
+```
+
+## Sentiment Lexicons
+
+```{r}
+tidytext::sentiments |> # list of positive and negative sentiment words
+  head(10)  # for presentation
+```
+
+## Sentiment Score 3
+
+Merge in sentiments Lexicon
+
+```{r}
+sample_words  |> 
+  left_join(sentiments, by = "word")
+```
+
+## Sentiment Score 4
+
+Calculate Sentiment Scores
+
+```{r}
+#| code-line-numbers: "3-6|7"
+sample_words  |> 
+  left_join(sentiments, by = "word") |>
+  group_by(num) |> 
+  summarize(pos_score = sum(sentiment == "positive", na.rm = T),
+            neg_score = sum(sentiment == "negative", na.rm = T),
+            sent_score = pos_score - neg_score) |> 
+  left_join(sample_df, by = "num")
+```
+
+## Sentiment Score 5
+
+Even better code using inner_join
+
+```{r}
+#| code-line-numbers: "2"
+sample_words %>%
+  inner_join(sentiments, by = "word")
+```
+
+## Sentiment Score 6
+
+Even better code using inner_join...continued
+
+```{r}
+#| code-line-numbers: "3-7"
+sample_words %>%
+  inner_join(sentiments, by = "word") |>  
+  group_by(num) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score) |> 
+  left_join(sample_df, by = "num")
+```
+
+::: fragment
+...creates an error
+:::
+
+## Sentiment Score 7
+
+Even better code using inner_join...explore error
+
+```{r attr.output=NULL}
+sample_words %>%
+  inner_join(sentiments, by = "word") |>  
+  group_by(num) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score)
+```
+
+::: fragment
+...so how can we solve this?
+:::
+
+## Sentiment Score 8
+
+Even better code using inner_join...fixed error
+
+```{r}
+#| code-line-numbers: "7"
+sample_words %>%
+  inner_join(sentiments, by = "word") |>
+  group_by(num) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score) |> 
+  right_join(sample_df, by = "num")
+```
+
+::: fragment
+...now we just need to make NAs into 0s
+:::
+
+## Sentiment Score 9
+
+Even better code using inner_join......fixed two errors
+
+```{r}
+#| code-line-numbers: "7"
+sample_words %>%
+  inner_join(sentiments, by = "word") |>
+  group_by(num) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score) |> 
+  right_join(sample_df, by = "num") |> 
+  mutate(across(is.numeric, ~replace_na(.x,0)))
+```
+
+## Shakespeare
+
+[bardr package](https://github.com/cran/bardr) (not available on CRAN)
+
+::: fragment
+```{r attr.output=NULL}
+all_works_df |> glimpse()
+```
+:::
+
+## Shakespeare 2
+
+Check the file
+
+```{r}
+all_works_df |> 
+  filter(name == "Romeo and Juliet") |> 
+  head(20) |> 
+  pull(content)
+```
+
+## Shakespeare 2
+
+Calculate Sentiment Score for just RandJ (first)
+
+```{r}
+#| code-line-numbers: "3|4|5-8"
+all_works_df |> 
+  filter(name == "Romeo and Juliet") |>  # only RandJ
+  unnest_tokens(word, content) |> # Tokenize
+  inner_join(sentiments)  |>  # Merge with Sentiment Lexicon
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent)
+```
+
+## Shakespeare 3
+
+Extend to all works
+
+```{r}
+#| eval: false
+all_works_df |> 
+  unnest_tokens(word, content) |>  # 977,165 words in all of WS works
+  inner_join(sentiments) |>
+  group_by(name) |>
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent,
+            .groups = "drop") |>
+  ggplot() +
+  geom_col(aes(y = name %>% reorder(sent_ratio),
+               x = sent_ratio),
+           fill = "blue",
+           width = 0.5) +
+  labs(x = "Sentiment Ratio",
+       y = "Work of Shakespeare",
+       title = "Sentiment Analysis of Complete Works of Shakespeare")
+```
+
+## Shakespeare 3
+
+Extend to all works
+
+```{r fig.height = 6}
+#| echo: false
+all_works_df |> 
+  unnest_tokens(word, content) |>  # 977,165 words in all of WS works
+  inner_join(sentiments) |>
+  group_by(name) |>
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent,
+            .groups = "drop") |>
+  ggplot() +
+  geom_col(aes(y = name %>% reorder(sent_ratio),
+               x = sent_ratio),
+           fill = "blue",
+           width = 0.5) +
+  labs(x = "Sentiment Ratio",
+       y = "Work of Shakespeare",
+       title = "Sentiment Analysis of Complete Works of Shakespeare")
+```
+
+## Shakespeare 4
+
+Add reference line
+
+```{r}
+#| eval: false
+   + geom_vline(xintercept = 1, lty = 2, linewidth = 1)
+```
+
+::: fragment
+```{r fig.height = 6}
+#| echo: false
+all_works_df |> 
+  unnest_tokens(word, content) |>  # 977,165 words in all of WS works
+  inner_join(sentiments) |>
+  group_by(name) |>
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent,
+            .groups = "drop") |>
+  ggplot() +
+  geom_col(aes(y = name %>% reorder(sent_ratio),
+               x = sent_ratio),
+           fill = "blue",
+           width = 0.5) +
+  labs(x = "Sentiment Ratio",
+       y = "Work of Shakespeare",
+       title = "Sentiment Analysis of Complete Works of Shakespeare") +
+  geom_vline(xintercept = 1, lty = 2, linewidth = 1)
+```
+:::
+
+## Shakespeare 5
+
+Color by genre
+
+```{r}
+#| eval: false
+#| code-line-numbers: "4,13,17"
+all_works_df |> 
+  unnest_tokens(word, content) |>  # 977,165 words in all of WS works
+  inner_join(sentiments) |>
+  group_by(genre, name) |>
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent,
+            .groups = "drop") |>
+  ggplot() +
+  geom_col(aes(y = name %>% reorder(sent_ratio),
+               x = sent_ratio,
+               fill = genre),
+           width = 0.5) +
+  labs(x = "Sentiment Ratio",
+       y = "Work of Shakespeare",
+       fill = "Genre",
+       title = "Sentiment Analysis of Complete Works of Shakespeare") +
+  geom_vline(xintercept = 1, lty = 2, linewidth = 1)
+```
+
+## Shakespeare 5
+
+Color by genre
+
+```{r fig.height = 6}
+#| echo: false
+all_works_df |> 
+  unnest_tokens(word, content) |> # 977,165 words in all of WS works
+  inner_join(sentiments) |>
+  group_by(genre, name) |>
+  summarize(pos_sent = sum(sentiment == "positive"),
+            neg_sent = sum(sentiment == "negative"),
+            sent_score = pos_sent - neg_sent,
+            sent_ratio = pos_sent / neg_sent,
+            .groups = "drop") |>
+  ggplot() +
+  geom_col(aes(y = name |> reorder(sent_ratio),
+               x = sent_ratio,
+               fill = genre),
+           width = 0.5) +
+  labs(x = "Sentiment Ratio",
+       y = "Work of Shakespeare",
+       fill = "Genre") +
+  geom_vline(xintercept = 1, lty = 2, linewidth = 1)
+```
+
+## Emotion Analysis
+
+-   NRC Word-Emotion Lexicon (aka EmoLex)
+-   Eight basic emotions - anger, fear, anticipation, trust, surprise, sadness, joy, and disgust
+-   Created based on crowdsourcing
+
+::: fragment
+```{r}
+# library(textdata)  # required to load NRC-style emotions
+get_sentiments("nrc") |> str()
+```
+:::
+
+## Shakespeare Emotion - RandJ
+
+```{r}
+#| code-line-numbers: "2|3|4|5-6|7|8-9|10"
+all_works_df |> 
+  filter(name == "Romeo and Juliet") |> 
+  unnest_tokens(word, content) |> 
+  inner_join(get_sentiments("nrc") |> 
+               filter(sentiment != "positive",
+                      sentiment != "negative") |> 
+               mutate(emotion = sentiment |> 
+                        factor(levels = c("anger", "disgust", "fear", "sadness", 
+                                          "anticipation", "surprise", "trust", "joy")))) |> 
+  count(emotion)
+```
+
+## Shakespeare Emotion
+
+```{r fig.height = 6}
+#| eval: false
+all_works_df |> 
+  unnest_tokens(word, content) |> 
+  inner_join(get_sentiments("nrc") |> 
+               filter(sentiment != "positive",
+                      sentiment != "negative") |> 
+               mutate(emotion = sentiment |> 
+                        factor(levels = c("anger", "disgust", "fear", "sadness", 
+                                          "anticipation", "surprise", "trust", "joy")))) |> 
+  count(name, emotion) |> 
+  ggplot() +
+  aes(x = name, y = n, fill = emotion) +
+  geom_col(position = "fill") +
+  coord_flip() +
+  labs(y = "Proportion",
+       x = "Work of Shakespeare",
+       fill = "Emotion",
+       title = "Emotion Analsyis of Complete Works of Shakepeare")
+```
+
+## Shakespeare Emotion
+
+```{r fig.height = 6}
+#| echo: false
+all_works_df |> 
+  unnest_tokens(word, content) |> 
+  inner_join(get_sentiments("nrc") |> 
+               filter(sentiment != "positive",
+                      sentiment != "negative") |> 
+               mutate(emotion = sentiment |> 
+                        factor(levels = c("anger", "disgust", "fear", "sadness", 
+                                          "anticipation", "surprise", "trust", "joy")))) |> 
+  count(name, emotion) |> 
+  ggplot() +
+  aes(x = name, y = n, fill = emotion) +
+  geom_col(position = "fill") +
+  coord_flip() +
+  labs(y = "Proportion",
+       x = "Work of Shakespeare",
+       fill = "Emotion",
+       title = "Emotion Analsyis of Complete Works of Shakepeare")
+```
+
+## Shakespeare Emotion 2
+
+```{r}
+#| eval: false
+all_works_df |> 
+  unnest_tokens(word, content) |> 
+  inner_join(get_sentiments("nrc") |> 
+               filter(sentiment != "positive",
+                      sentiment != "negative") |> 
+               mutate(emotion = sentiment |> 
+                        factor(levels = c("anger", "disgust", "fear", "sadness", 
+                                          "anticipation", "surprise", "trust", "joy")))) |> 
+  count(genre, emotion) |> 
+  ggplot() +
+  aes(x = genre, y = n, fill = emotion) +
+  geom_col(position = "fill") +
+  labs(y = "Proportion",
+       x = "Genre",
+       fill = "Emotion",
+       title = "Emotion Analsyis of Complete Works of Shakepeare (by Genre)")
+```
+
+## Shakespeare Emotion 2
+
+```{r}
+#| echo: false
+all_works_df |> 
+  unnest_tokens(word, content) |> 
+  inner_join(get_sentiments("nrc") |> 
+               filter(sentiment != "positive",
+                      sentiment != "negative") |> 
+               mutate(emotion = sentiment |> 
+                        factor(levels = c("anger", "disgust", "fear", "sadness", 
+                                          "anticipation", "surprise", "trust", "joy")))) |> 
+  count(genre, emotion) |> 
+  ggplot() +
+  aes(x = genre, y = n, fill = emotion) +
+  geom_col(position = "fill") +
+  labs(y = "Proportion",
+       x = "Genre",
+       fill = "Emotion",
+       title = "Emotion Analsyis of Complete Works of Shakepeare (by Genre)")
+```
+
+## Alternate Model for Emotion Analysis
+
+-   Measure the angle degree (0 - 359) based on valence and arousal
+-   Example - happy is 7%
+
+![](images/2D%20Circumflex%20Model.png){width="686"}
+
+## Sentiment Reversal (or Negation) {.incremental}
+
+-   Clearly, lexicon-based methods have some drawbacks
+-   One notable one is sentiment negation
+-   "I am not happy" would get a positive score of 1
+-   "I am not happy" should get a negative score of 1!
+-   What others words or syntax could be included?
+
+## Sentiment Reversal RandJ - 8796
+
+YOUR TURN, then together
+
+::: fragment
+```{r}
+library(bardr)
+
+# Identify reversal words
+all_works_df |> 
+  filter(name == "Romeo and Juliet") 
+  
+reversal_words <- c("never", "not")
+
+
+
+```
+:::
+
+<!-- ## Sentiment Reversal RandJ - CODE TOGETHER - 5910 -->
+
+<!-- Decide on list of negation words -->
+
+<!-- ```{r} -->
+
+<!-- # Identify reversal words -->
+
+<!-- all_works_df |>  -->
+
+<!--   filter(name == "Romeo and Juliet") |>  -->
+
+<!--   select(content) |>  -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n=2) |>  -->
+
+<!--   drop_na(bigram) |>  -->
+
+<!--   separate(bigram, -->
+
+<!--            into = c("word1", "word2"), -->
+
+<!--            sep = " ", -->
+
+<!--            remove = F) |>  -->
+
+<!--   inner_join(sentiments, -->
+
+<!--              by = c("word2" = "word")) |>  -->
+
+<!--   # filter(word1 == "not") -->
+
+<!--   count(word1, sort = T) -->
+
+<!--   # ended here - 5910 2/12 -->
+
+<!-- reversal_words <- c("not", "no") -->
+
+<!-- ``` -->
+
+<!-- ## Sentiment Reversal RandJ - 5910 -->
+
+<!-- ```{r} -->
+
+<!-- # starting code from sentiment calculation from RandJ -->
+
+<!-- all_works_df |>  -->
+
+<!--   # filter(name == "Romeo and Juliet") |>  # only RandJ -->
+
+<!--   select(name, content) |>  -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n = 2) |> # Tokenize -->
+
+<!--   # mutate(word1 = word(bigram,1))  # one option -->
+
+<!--   separate(bigram, into = c("word1", "word2"), remove = F) |>  -->
+
+<!--   inner_join(sentiments, by = c("word2" = "word")) |>   # Merge with Sentiment Lexicon -->
+
+<!--   count(word1, sort = T) |>  -->
+
+<!--   anti_join(stop_words |> distinct(word), by = c("word1" = "word")) |>   # is not a stopword?  Yes,  Uh oh! -->
+
+<!--   filter(word1 |> str_sub(1,1) == "n") -->
+
+<!--   # continue exploring make decisions about which negation words to us -->
+
+<!--   # Eventually we need to get back to here, if negation + positive then negative -->
+
+<!--   summarize(pos_sent = sum(sentiment == "positive"), -->
+
+<!--             neg_sent = sum(sentiment == "negative"), -->
+
+<!--             sent_score = pos_sent - neg_sent, -->
+
+<!--             sent_ratio = pos_sent / neg_sent) -->
+
+<!--   stop_words |> distinct(word) |> pull(word) |> sort() -->
+
+<!-- ``` -->
+
+## Resources
+
+-   [tidytext on CRAN](https://cran.r-project.org/web/packages/tidytext/)
+-   [Sentiment lexicon from Bing Liu](https://www.cs.uic.edu/~liub/FBS/sentiment-analysis.html) (`tidytext`)
+-   [NRC Word-Emotion Lexicon](https://saifmohammad.com/WebPages/NRC-Emotion-Lexicon.htm)
+
+<!-- ## SentRev RandJ - MP -->
+
+<!-- ```{r} -->
+
+<!-- all_works_df |> -->
+
+<!--   # filter(name == "Sonnets") |>   # used to test code -->
+
+<!--   select(-full_name) |> # more compact printing -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n=2) |> -->
+
+<!--   separate(bigram, into=c("word1","word2"), sep = "\\s+") |> -->
+
+<!--   inner_join(sentiments, by = c("word2" = "word")) |> -->
+
+<!--   filter(str_starts(word1,"n")) |> -->
+
+<!--   count(word1, sort = T) -->
+
+<!-- all_works_df |> -->
+
+<!--   # filter(name == "Sonnets") |>   # used to test code -->
+
+<!--   select(-full_name) |> # more compact printing -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n=2) |> -->
+
+<!--   separate(bigram, into=c("word1","word2"), sep = "\\s+") |> -->
+
+<!--   inner_join(sentiments, by = c("word2" = "word")) |> -->
+
+<!--   filter(str_starts(word1,"hardly")) -->
+
+<!-- reversal_words <- c("not, no, never, nor, nay, nothing, neither", "hardly") -->
+
+<!-- ``` -->
+
+<!-- ```{r} -->
+
+<!-- all_works_df |> -->
+
+<!--   filter(name == "Sonnets") |>   # used to test code -->
+
+<!--   select(-full_name) |> # more compact printing -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n=2) |> -->
+
+<!--   separate(bigram, -->
+
+<!--            into=c("word1","word2"), -->
+
+<!--            sep = "\\s+") |> -->
+
+<!--   inner_join(sentiments |> rename(sentiment0 = sentiment), -->
+
+<!--              by = c("word2" = "word")) |> -->
+
+<!--   mutate( -->
+
+<!--     sentiment = -->
+
+<!--       case_when( -->
+
+<!--         word1 %in% reversal_words & sentiment0 == "positive" ~ "pegative", -->
+
+<!--         word1 %in% reversal_words & sentiment0 == "negative" ~ "nositive", -->
+
+<!--         T ~ sentiment0 -->
+
+<!--         ) -->
+
+<!--     ) |> -->
+
+<!--   group_by(genre, name) |> -->
+
+<!--   summarize( -->
+
+<!--     pos_sent = sum(sentiment == "positive"), -->
+
+<!--     neg_sent = sum(sentiment == "negative"), -->
+
+<!--     sent_score = pos_sent - neg_sent, -->
+
+<!--     sent_ratio = pos_sent / neg_sent, -->
+
+<!--     pos_sent0 = sum(sentiment0 == "positive"), -->
+
+<!--     neg_sent0 = sum(sentiment0 == "negative"), -->
+
+<!--     sent_score0 = pos_sent0 - neg_sent0, -->
+
+<!--     sent_ratio0 = pos_sent0 / neg_sent0, -->
+
+<!--     .groups = "drop" -->
+
+<!--     ) |> -->
+
+<!--   ggplot() + -->
+
+<!--   geom_col(aes(y = name |> reorder(sent_ratio), -->
+
+<!--                x = sent_ratio, -->
+
+<!--                fill = genre), -->
+
+<!--            width = 0.5) + -->
+
+<!--   labs(x = "Sentiment Ratio", -->
+
+<!--        y = "Work of Shakespeare", -->
+
+<!--        fill = "Genre") + -->
+
+<!--   geom_vline(xintercept = 1, lty = 2, linewidth = 1) -->
+
+<!-- ``` -->
+
+<!-- Are they the same? -->
+
+<!-- Only two times did we reverse?!? -->
+
+<!-- ```{r} -->
+
+<!-- all_works_df |> -->
+
+<!--   # filter(name == "Sonnets") |>   # used to test code -->
+
+<!--   select(-full_name) |> # more compact printing -->
+
+<!--   unnest_tokens(bigram, content, "ngrams", n=2) |> -->
+
+<!--   separate(bigram, -->
+
+<!--            into=c("word1","word2"), -->
+
+<!--            sep = "\\s+") |> -->
+
+<!--   inner_join(sentiments |> rename(sentiment0 = sentiment), -->
+
+<!--              by = c("word2" = "word")) |> -->
+
+<!--   mutate( -->
+
+<!--     sentiment = -->
+
+<!--       case_when( -->
+
+<!--         word1 %in% reversal_words & sentiment0 == "positive" ~ "pegative", -->
+
+<!--         word1 %in% reversal_words & sentiment0 == "negative" ~ "nositive", -->
+
+<!--         T ~ sentiment0 -->
+
+<!--         ) -->
+
+<!--     ) |> -->
+
+<!--   filter(sentiment0 != sentiment) -->
+
+<!-- ``` -->

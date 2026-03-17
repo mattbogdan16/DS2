@@ -1,0 +1,674 @@
+---
+title: "Text: Strings II"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    embed-resources: true
+    # smaller: true
+    slide-number: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| echo: false
+library(tidyverse)
+library(schrute)
+```
+
+## Text
+
+1.  **Strings**
+
+    -   Continued from Strings I
+
+2.  **Words**
+
+3.  **Text Mining**
+
+## Other `stringr` String Operators
+
+![](images/String%20Operators.png){width="1000"}
+
+::: fragment
+`str_squish()` - same as `str_trim()` but also condenses multiple spaces into one
+:::
+
+## Set Operations
+
+:::::::: columns
+::: column
+![](images/Set%20Operators.png){width="500"}
+:::
+
+:::::: column
+```{r}
+set1 <- c("a", "b", "c")
+set2 <- c("a", "a", "d")
+```
+
+::: fragment
+```{r}
+union(set1, set2)
+```
+:::
+
+::: fragment
+```{r}
+intersect(set1, set2)
+```
+:::
+
+::: fragment
+```{r}
+identical(set1, set2)
+```
+:::
+::::::
+::::::::
+
+## Meta-characters
+
+:::::::::: columns
+::: column
+![](images/Meta%20Characters.png){width="500"}
+:::
+
+:::::::: column
+::: fragment
+```{r}
+string <- c("$20.00", "$40")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_remove_all(string,"$")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_remove_all(string,"$")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_remove_all(string,"\\$")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_remove_all(string,"\\$")
+```
+:::
+::::::::
+::::::::::
+
+## Character Classes
+
+::::: columns
+::: column
+![](images/Regex%20Classes.png){width="500"}
+:::
+
+::: column
+![](images/Posix%20Classes.png){width="500"}
+:::
+:::::
+
+<!--# XXX See Jo Hardin's RegEx Example for some good syntax -->
+
+## Anchor Sequences
+
+::::::::::::: columns
+::: {.column width="40%"}
+![](images/Anchor%20Sequences.png){width="500"}
+:::
+
+::::::::::: {.column .smaller width="60%"}
+::: fragment
+```{r}
+#| eval: false
+str_replace_all("the dandelion war of   2010", "\\d", "_")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_replace_all("the dandelion war of   2010", "\\d", "_")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+print("Let's play hangman...")
+myword <- "t e s t i f y"
+str_replace_all(myword,"\\w","_")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+print("Let's play hangman...")
+myword <- "t e s t i f y"
+str_replace_all(myword,"\\w","_")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+# (person guesses "t")
+str_replace_all(myword,"[^t\\s]","_")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+# (person guesses "t")
+str_replace_all(myword,"[^t\\s]","_")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+# (person guesses "e")
+str_replace_all(myword,"[^te\\s]","_")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+# (person guesses "e")
+str_replace_all(myword,"[^te\\s]","_")
+```
+:::
+:::::::::::
+:::::::::::::
+
+## Quantifiers
+
+![](images/Quantifiers.png){width="1000"}
+
+::: fragment
+```{r}
+#| eval: false
+str_subset(state.name,"e")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_subset(state.name,"e")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_subset(state.name,"e{2,}")   # Looks for 2 e's in a row...
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_subset(state.name,"e{2,}")   # Looks for 2 e's in a row...
+```
+:::
+
+## Your Turn Strings II {.smaller}
+
+The package `schrute` gives the scripts to all seasons of "The Office". Use it to answer the following:
+
+a.  Which character has the most lines throughout the entire show?
+b.  One of the famous lines from the show is "That's what she said". How many times was it said? Who said it the most?
+c.  Calculate the average number of lines each character had per episode in which they had any lines. Which characters had the highest/lowest average number of lines per episode that they were in?
+d.  Revisit #1, but now find how many lines each character had per season they were in, and then graph that over time (season number).
+
+If you finish these, feel free to explore some other aspects of the script.
+
+<!-- ## Your Turn Strings II - Solutions -->
+
+<!-- ## 2a - The Data -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> head() -->
+
+<!-- ``` -->
+
+<!-- ## 2a - Most lines -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> count(character, sort = T) -->
+
+<!-- ``` -->
+
+<!-- ## 2b - First Pass -->
+
+<!-- ```{r 2b} -->
+
+<!-- theoffice |> -->
+
+<!--   summarize(twss = text |> -->
+
+<!--               str_count("That's what she said") |> -->
+
+<!--               sum()) -->
+
+<!-- ``` -->
+
+<!-- ## 2b - Lower Case -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "3" -->
+
+<!-- theoffice |> -->
+
+<!--   summarize(twss = text |> -->
+
+<!--               str_to_lower() |> -->
+
+<!--               str_count("that's what she said") |> -->
+
+<!--               sum()) -->
+
+<!-- ``` -->
+
+<!-- ## 2b - "what she said" -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "4" -->
+
+<!-- theoffice |> -->
+
+<!--   summarize(twss = text |> -->
+
+<!--               str_to_lower() |> -->
+
+<!--               str_count("what she said") |> -->
+
+<!--               sum()) -->
+
+<!-- ``` -->
+
+<!-- ## 2b - "she said" -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "4" -->
+
+<!-- theoffice |> -->
+
+<!--   summarize(twss = text |> -->
+
+<!--               str_to_lower() |> -->
+
+<!--               str_count("she said") |> -->
+
+<!--               sum()) -->
+
+<!-- ``` -->
+
+<!-- ::: fragment -->
+
+<!-- Revisit this when we get to n-tuples to see what they said beforehand -->
+
+<!-- ::: -->
+
+<!-- ## 2b - Multiple per Line -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   summarize(twss = text |> -->
+
+<!--               str_to_lower() |> -->
+
+<!--               str_detect("that's what she said") |> -->
+
+<!--               sum()) -->
+
+<!-- ``` -->
+
+<!-- ## 2b - Multiple Per Line -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(twss = text |> -->
+
+<!--            str_to_lower() |> -->
+
+<!--            str_count("that's what she said")) |> -->
+
+<!--   filter(twss > 0) |> # lines when they said it -->
+
+<!--   count(character, sort = T) -->
+
+<!-- ``` -->
+
+<!-- ::: fragment -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(twss = text |> -->
+
+<!--            str_to_lower() |> -->
+
+<!--            str_count("that's what she said")) |> -->
+
+<!--   filter(twss > 1) -->
+
+<!-- ``` -->
+
+<!-- ::: -->
+
+<!-- ## 2c - Lines/Episode -->
+
+<!-- ```{r 2c} -->
+
+<!-- theoffice |> -->
+
+<!--   group_by(season, episode, character) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(character) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) -->
+
+<!-- ``` -->
+
+<!-- ::: fragment -->
+
+<!-- DeAngelo vs. Deangelo? -->
+
+<!-- ::: -->
+
+<!-- ## 2c - DeAngelo/Deangelo -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "2" -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char_title = str_to_title(character)) |> -->
+
+<!--   group_by(season, episode, char_title) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char_title) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) -->
+
+<!-- ``` -->
+
+<!-- ## 2c - Not Sorted -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char_title = str_to_title(character)) |> -->
+
+<!--   group_by(season, episode, char_title) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char_title) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) -->
+
+<!-- ``` -->
+
+<!-- ::: fragment -->
+
+<!-- Angela vs. "Angela" -->
+
+<!-- ::: -->
+
+<!-- ## 2c - remove all quotes -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "3" -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char = character |> str_to_title() |>  -->
+
+<!--            str_remove_all('\\"')) |> -->
+
+<!--   group_by(season, episode, char) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) -->
+
+<!-- ``` -->
+
+<!-- ## 2c - Check "Ang" w/" -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char_lower = str_to_title(character)) |> -->
+
+<!--   group_by(season, episode, char_lower) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char_lower) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) |> -->
+
+<!--   filter(str_detect(char_lower,"Ang")) -->
+
+<!-- ``` -->
+
+<!-- ## 2c - Check Ang w/o " -->
+
+<!-- ```{r} -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char = character |> str_to_title() |> str_remove_all('\\"')) |> -->
+
+<!--   group_by(season, episode, char) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) |> -->
+
+<!--   filter(str_detect(char,"Ang")) -->
+
+<!-- ``` -->
+
+<!-- ## 2c - Lines by "Pam" -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "8" -->
+
+<!-- theoffice |> -->
+
+<!--   mutate(char = character |> str_to_title() |> str_remove_all('\\"')) |> -->
+
+<!--   group_by(season, episode, char) |> -->
+
+<!--   summarize(num_lines = n(), .groups = "drop") |> -->
+
+<!--   group_by(char) |> -->
+
+<!--   summarize(avg_lines = mean(num_lines) |> round(1)) |> -->
+
+<!--   arrange(desc(avg_lines)) |> -->
+
+<!--   filter(str_detect(char,"Pam")) -->
+
+<!-- ``` -->
+
+<!-- ::: fragment -->
+
+<!-- How much time to we WANT to spend? -->
+
+<!-- ::: -->
+
+<!-- ## 2d - Graph Lines/Season -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "1-2" -->
+
+<!-- theoffice |> -->
+
+<!--   count(character, season) -->
+
+<!-- ``` -->
+
+<!-- ## 2d - Graph Lines/Season -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "2-4" -->
+
+<!-- theoffice |> count(character, season) |> -->
+
+<!--   group_by(character) |> -->
+
+<!--   mutate(tot_lines = sum(n)) |> -->
+
+<!--   ungroup() -->
+
+<!-- ``` -->
+
+<!-- ## 2d - Graph Lines/Season -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "3-5" -->
+
+<!-- theoffice |> count(character, season) |>  -->
+
+<!--   group_by(character) |> mutate(tot_lines = sum(n)) |> ungroup() |> -->
+
+<!--   ggplot() + -->
+
+<!--   aes(season, n, color = character) + -->
+
+<!--   geom_line() -->
+
+<!-- ``` -->
+
+<!-- ## 2d - Remove Legend -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "5" -->
+
+<!-- theoffice |> count(character, season) |> -->
+
+<!--   group_by(character) |> mutate(tot_lines = sum(n)) |> ungroup() |> -->
+
+<!--   ggplot() + -->
+
+<!--   aes(season, n, color = character) + -->
+
+<!--   geom_line(show.legend = F) -->
+
+<!-- ``` -->
+
+<!-- ## 2d - Top 10 Only -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "3" -->
+
+<!-- theoffice |> -->
+
+<!--   filter(character %in% ( -->
+
+<!--     theoffice |> count(character, sort = T) |> head(10) |> pull(character)) -->
+
+<!--     ) |> -->
+
+<!--   count(character, season) |>  -->
+
+<!--   group_by(character) |> mutate(tot_lines = sum(n)) |> ungroup() |> -->
+
+<!--   ggplot() + aes(season, n, color = character) + geom_line() -->
+
+<!-- ``` -->
+
+<!-- ## 2d - Use `ggrepel::geom_text_repel` -->
+
+<!-- ```{r} -->
+
+<!-- #| code-line-numbers: "6|7-10" -->
+
+<!-- theoffice |> -->
+
+<!--   filter(character %in% (theoffice |> count(character, sort = T) |> head(10) |> pull(character))) |> -->
+
+<!--   count(character, season) |> group_by(character) |> mutate(tot_lines = sum(n)) |> ungroup() |> -->
+
+<!--   ggplot() + aes(season, n, color = character) + geom_line(show.legend = F) + -->
+
+<!--   labs(title = "Lines Per Season", x = "Season", y = "Number of Lines") + -->
+
+<!--   scale_x_continuous(limits = c(1,10), breaks = 1:9) +  -->
+
+<!--   ggrepel::geom_text_repel( -->
+
+<!--     aes(season, n, color = character, label = character), -->
+
+<!--     data = . %>% filter(season == max(season)) %>% arrange(desc(tot_lines)) %>% head(10), -->
+
+<!--     show.legend = F, segment.linetype = 3, nudge_x = 1) -->
+
+<!-- ``` -->

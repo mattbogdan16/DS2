@@ -1,0 +1,128 @@
+---
+title: "HW1"
+author: "Matthew Bogdan"
+date: "today"
+format: html
+editor: 
+  markdown: 
+    wrap: sentence
+---
+
+# Instructions
+
+Please submit your rendered file on the course website as a PDF.
+In order to render to PDF, you will need to install the `tinytex` package and run `tinytex::install_tinytex` (see [here](https://yihui.org/tinytex/) for more info).
+You are also welcome to knit to Word or HTML first, then save that as a PDF and submit that.
+Please make sure to have `echo=T` on for all chunks, so that I can see your code.
+
+The purpose of this assignment is to:
+
+1.  shake off the dust that may have accumulated on your R coding skills, and
+
+2.  let me see your level of coding.
+
+For this assignment, if you cannot complete a task, please just do what you can with it and add a comment about where you got stuck.
+I strongly recommend you do NOT use LLMs for this assignment, beyond looking up basic syntax as needed, but, as always, please let me know when you used an LLM and what help you got from it.
+
+# 1) Quarto
+
+Below is a list of the three other parts of this assignment:
+
+1.  Install `R` and `RStudio`. I assume you have them already, but you should update them to the most recent versions.
+2.  Begin thinking about "R Tip of the Day"...or at least choosing a day on the [Course Google Sheet](https://docs.google.com/spreadsheets/d/13UT1vMFEq7i9lbCRn3oJHxcETX6mX2Y_ZzwLfuEONck/edit?gid=1434090072#gid=1434090072)
+3.  Download the instructions for HW1 (you have already done that if you are reading this)
+
+**Please do the following (using Quarto). It is possible that you did not cover this in your DS1 class, in which case you are welcome to skip this task.**
+
+### 1a) Make the items above into a numbered list (1, 2, 3) using Quarto
+
+### 1b) Change the "Google Sheet" text to the correct hyperlink (so you can click on it to go to the website)
+
+### 1c) Change the "author" option in the YAML to state your name and add another YAML to include today's date as well.
+
+### 1d) Chunk commands
+
+Please modify the code in the chunk below to:
+
+-   Name this chunk...something like "HW1 Prep" or "hw1 prep" or "hw1_prep"
+
+-   Automatically run this chunk before others are run (unless it has already been run)
+
+-   Suppress the printing of warnings or messages that might appear
+
+```{r hw1_prep, setup, message = FALSE, warning = FALSE}
+library(tidyverse)
+```
+
+### 1e) Post-homework survey
+
+Once you have completed the homework, please answer a few questions on the [HW1 Survey](https://villanova.az1.qualtrics.com/jfe/form/SV_6kWJ3TCqosi9W9E).
+
+# 2) Data Viz
+
+The data in the file `loans_full_schema` (from the `openintro` package) come from a lending club, and includes information on ten thousand loans made through the Lending Club, which is a platform that allows individuals to lend to other individuals.
+Not all loans are created equal -- the ease of getting a loan depends on (apparent) ability to pay back the loan.
+Of note, the data come from loans *made*, not loan applications.
+
+```{r, message = FALSE, warning = FALSE}
+library(openintro)
+
+loan_data <- loans_full_schema
+```
+
+
+### 2a) Explore the general structure of the data
+
+### 2b) Create an object that is a subset the data that includes [only]{.underline} the variables listed below. Show the data frame.
+
+`loan_amount` \| Amount of the loan received, in US dollars
+
+`interest_rate` \| Interest rate on the loan, in an annual percentage
+
+`term` \| The length of the loan, which is always set as a whole number of months
+
+`grade` \| Loan grade, which takes a values A through G and represents the quality of the loan and its likelihood of being repaid
+
+`state` \| US state where the borrower resides
+
+`annual_income` \| Borrower's annual income, including any second income, in US dollars
+
+`homeownership` \| Indicates whether the person owns, owns but has a mortgage, or rents
+
+`debt_to_income` \| Debt-to-income ratio
+
+### 2c) Create a histogram of the `loan_amount` variable with a bin width of 5000. Add appropriate labels as well. Feel free to improve the graph more.
+
+### 2d) Create at least two graphs that separate the loan amounts by home ownership. One should use `homeownership` as an aesthetic and one should separate home ownership into different panels of a graph (hint: `facet`). Feel free to explore the data and create more than two graphs.
+
+# 3) Data Wrangling
+
+Use the `nycflights23` package to answer the following (for those that have done this in another class, please try to do it without looking at the solutions, and note that it's the new 2023 data, not the old 2013 data!):
+
+### **3a) How many planes have missing date of manufacture?**
+
+### **3b) What are the five most common manufacturers?**
+
+### **3c) How has the distribution of manufacturer changed over time as reflected by the airplanes flying out of NYC. Note - you may want to collapse rare vendors into an "other" group.**
+
+# 4) Simulation
+
+You roll a red die and a blue die.
+Each die has six sides (with unique labels one through six) and is fair, so that each side has an equal chance of appearing.
+The dice rolls are independent of each other.
+(Yes, it's just a regular roll of two dice...) Consider the following two events:
+
+-   A = The blue die comes up as a 6
+
+-   B = The sum of the red and the blue dice is 10
+
+### Create a new chunk below this that simulates 10,000 rolls of the pair of dice and uses the simulated values to show that A and B are not independent events, since $P(B) \neq P(B|A)$.
+
+*If you can't read the latex at the end of the instruction, it says P(B) is not equal to P(B\|A).*
+
+# Don't forget about problem 1e...
+
+**1e) Post-homework survey**
+
+Once you have completed the homework, please answer a few questions on the [HW1 Survey](https://villanova.az1.qualtrics.com/jfe/form/SV_6kWJ3TCqosi9W9E).
+

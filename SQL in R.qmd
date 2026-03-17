@@ -1,0 +1,488 @@
+---
+title: "DS Tools: SQL in R"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    slide-number: true
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| echo: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(duckdb)
+library(DBI) 
+library(arrow) 
+library(nycflights23)
+```
+
+## Announcements (5910)
+
+-   Today
+
+    -   RTD - `likert` (Chris G)
+    -   Updates - HW#6 corrected, LDA toy example
+    -   DSTools: SQL (in R)
+
+:::: fragment
+::: incremental
+-   Upcoming
+
+    -   Next week - Spring Break!
+    -   Homework #7 due 3/10
+    -   Text Mining Project due 3/17
+:::
+::::
+
+<!-- Show My Sentence example from Text Mining 2 -->
+
+# Databases - Overview
+
+## Spreadsheet Format
+
+-   Familiar one file format
+
+    -   Tidy data, Excel / Google Sheets, csv files, etc.
+
+-   Works for small projects, homework, etc.
+
+-   Problematic when...
+
+    -   Files get **too large**
+    -   Data lives in **multiple files**
+    -   Multiple people need access
+    -   You need **fast filtering or joins**
+    -   Data updates **constantly**
+
+## Motivating Example
+
+-   Imagine you are analyzing:
+
+    -   Student enrollments in `students.csv` and `enrollments.csv`
+    -   Courses in `courses.csv`
+    -   Instructors in `instructors.csv`
+    -   Grades in `grades.csv`
+    -   Over multiple semesters
+
+::: fragment
+Questions like: - *Which students took multiple sections of the same course?* - *How many students has each instructor taught?*
+:::
+
+::: fragment
+-   This is **not one table**.
+-   You can get one file with repeated observations
+:::
+
+## What is a Database?
+
+-   Stores the **relationships** as a collection of tables
+
+-   Designed to work **together**
+
+-   Key idea:
+
+    -   Data is stored once
+    -   ...but used many times.
+
+::: fragment
+-   Tables + Relationships
+
+    -   Each table has: A **primary key** (unique identifier)
+
+        -   `student_id`, `course_id`, `instructor_id`
+
+    -   Tables connect via: **foreign keys**
+
+    -   This avoids duplication and inconsistency.
+:::
+
+## Why duplication is dangerous
+
+-   In Spreadsheets
+
+    -   Same student appears in many files
+    -   Typos create multiple versions
+    -   Updates don’t propagate
+
+-   In Databases
+
+    -   One authoritative record
+    -   Updates happen in one place
+    -   Everything stays consistent
+
+## Another Issue: Scale
+
+-   Spreadsheets
+
+    -   Slow after \~100k rows
+    -   Load entire file into memory
+
+-   Databases
+
+    -   Handle millions / billions of rows
+    -   Query only what you need
+    -   Optimized for speed
+
+## Querying Data
+
+-   Spreadsheets
+
+    -   Filter
+    -   VLOOKUP / XLOOKUP
+    -   Manual Joins
+
+-   Databases
+
+    -   Ask questions declaratively
+    -   Let the system decide *how* to answer
+
+You say **what** you want, not **how** to compute it.
+
+<!-- ## Example Question -->
+
+<!-- > “Give me the average grade by instructor for students who took more than 3 courses.” -->
+
+<!-- -   In Spreadsheets: -->
+
+<!--     -   Multiple merges -->
+
+<!--     -   Error-prone formulas -->
+
+<!--     -   Hard to reproduce -->
+
+<!-- -   In Databases: -->
+
+<!--     -   One query -->
+
+<!--     -   Reproducible -->
+
+<!--     -   Auditable -->
+
+<!-- ## Databases and Reproducibility -->
+
+<!-- Databases: -->
+
+<!-- -   Store data definitions -->
+
+<!-- -   Enforce constraints -->
+
+<!-- -   Track schema -->
+
+<!-- -   Support versioned queries -->
+
+<!-- This matters for: -->
+
+<!-- -   Science -->
+
+<!-- -   Policy -->
+
+<!-- -   Business -->
+
+<!-- -   Accountability -->
+
+## How this fits into data science
+
+-   Databases are **not** a replacement for: - R - Python - Statistical Modeling
+
+-   They are: - A **foundation** - A **data backend**
+
+-   You analyze *after* querying.
+
+-   Typical workflow:
+
+    1.  Store data in a **database**
+    2.  Query subsets with SQL
+    3.  Analyze in R / Python
+
+## Why you Should Care (as Students)
+
+-   Databases show up in:
+
+    -   Research projects
+    -   Internships
+    -   Industry jobs
+    -   Public data portals
+    -   APIs
+
+-   Big Picture Takeaway
+
+> Spreadsheets are for *working with data*. Databases are for *organizing reality*.
+
+## nycflights23 Entity-Relationship Diagram
+
+![](images/nycflights%20DB.png)
+
+## nycfilghts23 Questions / ER Mapping
+
+![](images/nycflights%20DB%202.png)
+
+## nycflights23 non-DB Inefficiencies
+
+```{r}
+library(nycflights23)
+flights |> 
+  select(year, month, day, dep_time, dest) |> 
+  left_join(airports, by = c("dest" = "faa")) |> arrange(dest) |> 
+  head() |> gt::gt()
+```
+
+# SQL **in** R
+
+## Download Data
+
+-   The code below downloads the airline flight data from the American Statistical Association's Data Expo 2024.
+-   The data are stored in [Parquet format](https://www.databricks.com/glossary/what-is-parquet#:~:text=Apache%20Parquet%20is%20an%20open,handle%20complex%20data%20in%20bulk.), which is efficient for large datasets and can be read using SQL commands using the `arrow` package in R.
+-   I added `#|eval: false` so it wouldn't run each time you render - you need to fun it once, though!
+
+```{r}
+#| eval: false
+folder_name <- "data_airlines"
+dir.create(folder_name, showWarnings = TRUE)  # create the subfolder in this folder
+
+base_url <- "https://blobs.duckdb.org/flight-data-partitioned/"
+years <- 2023:2024 # could be 1987:2024, but that's a *lot* of data!
+files <- paste0("Year=", years, "/data_0.parquet")
+my_files <- paste0(folder_name, "/Year=", years, "/data_0.parquet")
+
+for (dir in dirname(my_files)) {dir.create(dir, showWarnings = FALSE)}
+
+out <- curl::multi_download(paste0(base_url, files), my_files, resume = TRUE)
+
+list.files(folder_name)  # check that the files are there...
+```
+
+```{r}
+#| echo: false
+folder_name <- "data_airlines"
+```
+
+## Create Placeholder
+
+-   We then create in-memory database using `DuckDb`
+-   This is just a placeholder that we can reference
+
+```{r}
+con_duckdb <- DBI::dbConnect(duckdb::duckdb())
+```
+
+## SQL in R
+
+-   The function `dbGetQuery()` (from the `DBI` package) allows us to run SQL code on the data which are linked to the `con_duckdb` connection.
+-   The query below returns the top ten rows of the 2023 airlines data frame for a handful of selected columns.
+
+```{r}
+dbGetQuery(
+  con_duckdb, 
+  "SELECT Tail_Number, Origin, OriginCityName, OriginState, 
+          Dest, DestCityName, DestState 
+  FROM 'data_airlines/Year=2023/data_0.parquet' LIMIT 10;"
+) 
+```
+
+## SQL in R 2
+
+-   Let's say we are interested in comparing the average delay time for the months January, February, and March by year.
+-   We could write SQL code to calculate the relevant averages
+
+```{r}
+dbGetQuery(
+  con_duckdb, 
+  "SELECT 
+    COUNT(*) as N, 
+    AVG(ArrDelay) as AVG_DELAY,
+    YEAR, 
+    MONTH
+    FROM read_parquet('data_airlines/Year*/*.parquet') 
+    WHERE Month IN (1,2,3)
+    GROUP BY MONTH, YEAR
+    ORDER BY YEAR, MONTH;"
+)
+```
+
+## Save Query as R Object
+
+-   Here, the `con_duckdb` connection sets up an empty sandbox (using the duckDB SQL dialect) that can point to the parquet files you downloaded previously.
+-   The results are saved as a data frame in the local R environment.
+
+```{r}
+LAX_ATL_flights <- DBI::dbGetQuery(
+  con_duckdb, 
+  "SELECT 
+    COUNT(*) as N, 
+    AVG(ArrDelay) as Avg_Delay,
+    YEAR, 
+    MONTH,
+    DAYOFMONTH,
+    DEST,
+    FROM read_parquet('data_airlines/Year*/*.parquet') 
+    WHERE DEST = 'LAX' OR DEST = 'ATL'
+    GROUP BY MONTH, YEAR, DAYOFMONTH, DEST;"
+)
+```
+
+## Save Query as R Object 2
+
+```{r}
+class(LAX_ATL_flights)
+```
+
+::: fragment
+```{r}
+dim(LAX_ATL_flights)
+```
+:::
+
+::: fragment
+```{r}
+LAX_ATL_flights |> head()
+```
+:::
+
+## LAX/ATL Num Arriving Flights
+
+```{r}
+ggplot(LAX_ATL_flights, aes(x = Month, y = N, color = Dest)) +
+  geom_point() +
+  geom_smooth(se = FALSE) +
+  labs(
+    title = "Number of daily arriving flights for LAX and ATL by Month",
+    x = "Month",
+    y = "Number of flights"
+  ) 
+```
+
+## LAX/ATL Average Flight Delays
+
+```{r}
+ggplot(LAX_ATL_flights, aes(x = jitter(Month), y = Avg_Delay, color = Dest)) +
+  geom_point() +
+  geom_smooth(se = FALSE) +
+  labs(
+    title = "Average delay for arriving flights for LAX and ATL by Month",
+    x = "Month",
+    y = "Average flight delay (in minutes)"
+  ) 
+```
+
+# SQL **Using** R
+
+-   Create a `tbl`
+-   It's a "shadow" data frame that lives remotely
+-   We can query using `dplyr` wrangling verbs
+-   *Feels* just like working on a `tibble`, but doesn't live in your local R environment
+
+```{r}
+flights_duckdb <- tbl(
+  con_duckdb, 
+  paste0("read_parquet('", folder_name, "/Year*/*.parquet')"))
+```
+
+::: fragment
+```{r}
+# size of pointer:
+object.size(flights_duckdb |> filter(Year == 2024, Month == 3))
+```
+:::
+
+::: fragment
+```{r}
+# size if you collect the object:
+object.size(flights_duckdb |> filter(Year == 2024, Month == 3) |> collect())
+```
+:::
+
+## Delayed Destinations
+
+The following query uses the `flights_duckdb` object to group by destination and summarize the number of flights and average arrival delay.
+
+```{r}
+delayedflights <- flights_duckdb |>
+  group_by(Dest) |>
+  summarise(n = n(), 
+            avg_delay = mean(ArrDelay, na.rm = TRUE), 
+            .groups = "drop") |>
+  arrange(desc(avg_delay)) |>
+  head(10)
+```
+
+## Delayed Destinations 2
+
+```{r attr.output=NULL}
+delayedflights
+```
+
+::: fragment
+```{r}
+show_query(delayedflights)
+```
+:::
+
+::: fragment
+-   We note that the largest delays tend to be for airports that have relatively few flights (e.g., `HOB` is Lea County Regional Airport near Hobbs, Nevada, [Wikipedia](https://en.wikipedia.org/wiki/Lea_County_Regional_Airport)).
+-   An exception is Orlando Airport (`SFB`, https://flysfb.com), which has a large number of flights and relatively large average delay.
+:::
+
+## Monthly Flights
+
+```{r}
+aggregation_query <- flights_duckdb |>
+  filter(Month %in% c(1,2,3,4,5)) |> 
+  group_by(Month, Year) |>
+  summarise(
+    n = n(), 
+    avg_delay = mean(ArrDelay, na.rm = TRUE), 
+    .groups = "drop"
+  ) |>
+  arrange(Year, Month)
+aggregation_query
+```
+
+## Monthly Flights 2
+
+```{r}
+show_query(aggregation_query) 
+```
+
+## Familiar Coding {.smaller}
+
+```{r attr.output = 'class="fragment"'}
+flights_duckdb |>
+  group_by(Month, Year) |>
+  summarise(n = n(), 
+            avg_delay = mean(ArrDelay, na.rm = TRUE), 
+            .groups = "drop") |>
+  ggplot(aes(x = Month, y = avg_delay, color = as.factor(Year))) + 
+  labs(title = "Average Delay for Arriving Flights by Year/Month",
+       x = "Month", 
+       y = "Average flight delay (in minutes)", 
+       color = "Year") +
+  geom_point(size = 2) + 
+  geom_line() +
+  scale_x_continuous(breaks = 1:12, labels = month(1:12, label = T))
+```
+
+## Closing the SQL connection
+
+-   Good practice to close your connection
+-   Particularly important if accessing a remote database
+
+::: fragment
+```{r}
+DBI::dbDisconnect(con_duckdb)
+```
+:::
+
+# Resources
+
+-   [ASA Data Expo 2024](https://community.amstat.org/dataexpo/home)
+-   Some material used and modified from [Nick Horton's website](https://github.com/nicholasjhorton/uscots2025-sql-data-technologies)
+-   Resources on databases in R - [Baumer 1](https://beanumber.github.io/abdwr3e/12-large.html), [Baumer 2 (MDSR)](https://mdsr-book.github.io/mdsr3e/15-sqlI.html), [Hardin](https://hardin47.netlify.app/courses/sds261-sql/)

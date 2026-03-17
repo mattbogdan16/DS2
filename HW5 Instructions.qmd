@@ -1,0 +1,125 @@
+---
+title: "HW5 Instructions"
+author: "Data Science 2"
+editor: visual
+format:
+  html:
+    embed-resources: true
+    code-fold: true  # new
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+# The Office
+
+Let's return to *The Office* and the question of how many times they said "that's what she said". Now we can use n-grams to help us with the searching. Recall that the text is in the [schrute](https://cran.r-project.org/web/packages/schrute/index.html) package on CRAN.
+
+Do the following: (please label each section with the same number as listed here)
+
+```{r setup}
+library(tidyverse)
+library(schrute)
+library(tidytext)
+
+office <- theoffice
+```
+
+1.  Count the number of [lines]{.underline} in which "that's what she said" is said in *The Office* (yes, we discussed this previously)
+
+    ```{r, q1}
+
+    twss <- office |>
+      filter(str_detect(str_to_lower(text), "that's what she said"))
+
+    nrow(twss)
+    ```
+
+2.  Confirm that you get the same result when using `ngram4`, a variable which is an ngram of size 4 (4 words at a time).
+
+    ```{r, q2}
+    ngram4 <- office |>
+      unnest_tokens(ngram, text, token = "ngrams", n = 4)
+
+    twss_ngram <- ngram4 |>
+      filter(ngram == "that's what she said")
+
+    nrow(twss_ngram)
+    ```
+
+    These values do not match up, which I believe means that there are 2 instances of "that's what she said" being said in the same line (or perhaps one occurence of it being said thrice). Ngrams counts the number of times that specific set of words is in the text, whereas my answer to part 1 just counts the number of lines that contain it.
+
+3.  Explore whether "that's what she" included in `ngram4` allows you to determine any additional phrases that should be included.
+
+    ```{r, q3}
+    ngram4 |>
+      filter(str_detect(ngram, "^that's what she")) |>
+      count(ngram, sort = TRUE)
+    ```
+
+4.  Explore whether "what she said" included in `ngram4` allows you to determine any additional phrases that should be included.
+
+    ```{r, q4}
+    ngram4 |>
+      filter(str_detect(ngram, "what she said$")) |> 
+      count(ngram, sort = TRUE)
+
+    ```
+
+5.  Print all the [unique]{.underline} lines that contain the words "that", "what", "she" and "said", but do NOT contain the string "that's what she said". Decide whether any of these lines should be included as saying "that's what she said".
+
+    ```{r, q5}
+    nottwss <- office |>
+      filter(
+        !str_detect(str_to_lower(text), "that's what she said"),
+        str_detect(str_to_lower(text), "that"),
+        str_detect(str_to_lower(text), "what"),
+        str_detect(str_to_lower(text), "she"),
+        str_detect(str_to_lower(text), "said")
+      ) |>
+      distinct(text)
+
+    print(nottwss$text)
+    ```
+
+    I do not think that any of these lines should be included in the count.
+
+6.  Create a frequency distribution of X, where X is determined from the third word in "that's what X said".
+
+    ```{r, q6}
+    ngram4 <- office |>
+      unnest_tokens(ngram, text, token = "ngrams", n = 4)
+    twxs <- ngram4 |>
+      filter(str_detect(ngram, "that's what .* said$"))
+    twxs_freq <- twxs |>
+      separate(ngram, into = c("w1","w2","X","w4"), sep = " ") |>
+      count(X, sort = TRUE)
+    print(twxs_freq)
+    ```
+
+    To me, I would need to read the scenario that these are said to truly see if it was about the joke or just plain. However, I would generalize "she" and "he" to be part of the joke.
+
+7.  Add a categorical variable to the *original* data that takes a value that equals 0 if it was not identified in your work above, 1 if the line says "that's what she said", otherwise it should say 3 if you identified it from starting with "that's what she", otherwise it should say 4 if you identified it from ending with "what she said", otherwise if should say 5 if you identified it in part 5, otherwise it should say 6 if you identified it in part 6. In part 6, you are welcome to make a judgment call about which third words you want to count as similar to "that's what she said" (but you should clearly state which ones you have chosen).
+
+    ```{r, q7}
+    office <- office |>
+      mutate(twss_category = case_when(
+          str_detect(str_to_lower(text), "that's what she said") ~ 1,
+          str_detect(str_to_lower(text), "that's what he said") ~ 6, 
+          text %in% nottwss ~ 5,      
+          str_detect(str_to_lower(text), "what she said") ~ 4,
+          str_detect(str_to_lower(text), "that's what she") ~ 3,
+          TRUE ~ 0))
+    ```
+
+    I am using just "that's what he said" to mark 6, as the third word being she would have already been counted, and I do not think "you" fits the joke scheme.
+
+8.  Create a frequency distribution of the new variable you created in part 7.
+
+    ```{r, q8}
+    office |>
+      count(twss_category, sort = TRUE)
+    ```
+
+I tried to rearrange the order to get more counts, but I cannot figure it out. Moving the 6 up worked, but 4 and 5 I cannot get to count.

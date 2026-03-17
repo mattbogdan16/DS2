@@ -1,0 +1,778 @@
+---
+title: "Text: Text Mining 2"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    slide-number: true
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| echo: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(tidytext)
+library(bardr)
+library(topicmodels)
+
+sample_text <- c(
+  "You're awesome and I love you", 
+  "I hate and hate and hate. So angry. Die!", 
+  "Impressed and amazed: you are peerless in your achievement of unparalleled mediocrity.",
+  "Woot I finally got an iPod with video :)  :)",
+  "It certainly is a sin and a shame that they are not eaten at the right time, and I have had several vicious scarring fights this summer",
+  "What do you mean by that?!?")
+
+sample_df <- sample_text |>
+  data.frame(line = _) |>
+  mutate(num = row_number()) |>
+  select(num, line)
+
+sample_words <- sample_df |> 
+  unnest_tokens(word, line)
+```
+
+<!-- ## Announcements -->
+
+<!-- -   Today -->
+
+<!--     -   RTD - `ggthemes` (Luis) -->
+
+<!--     -   Review Homework #5 -->
+
+<!--     -   Finish *Text Mining 1* - Sentiment Negation -->
+
+<!--     -   *Text Mining 2* - TF-IDF, Topic Analysis -->
+
+<!-- ::: fragment -->
+
+<!-- -   Upcoming -->
+
+<!--     -   Homework #6 due next week -->
+
+<!--     -   Shiny Project - proposals due Feb 24, sign up for meeting on [Calendly](https://calendly.com/michael-posner-villanova/30min?month=2026-03) -->
+
+<!-- ::: -->
+
+## Term Frequency
+
+::: incremental
+-   Same concept as word frequency, but allows for more general frequencies beyond words (n-grams, etc.)
+-   Token vs. Term?
+    -   Tokens can be repeated, terms are unique
+-   Ex: "Our data team makes decisions using data"
+    -   our, data, team, makes, decisions, using, data = 7 tokens
+    -   our, data, team, makes, decisions, using = 6 terms ("data is not repeated")
+:::
+
+## Term Frequency - Definitions
+
+::: incremental
+-   Let $T$ be the set of all *terms*
+    -   Example: $T = (our, data, team, makes, decisions, using)$
+-   $n_t$ is the total number of *terms* (Ex: $n_t = 6$ terms)
+-   Each *term* is given either as a set $t \in T$ or indexed as $t_1, t_2, ..., t_{n_T}$
+    -   Example: $t_1 = ``our``, t_2 = ``data``, etc.$
+-   *Term Frequency* is either $n_t$ or $TF_t$
+    -   Example: $n_{data} = 2, n_i = 1 \ \forall \ i \in T \neq ``data``$
+-   ***Term***(*Relative)* ***Frequency*** (normalized)
+    -   $TF_t = n_t / \sum_{i=1}^{n_t}{n_i}$
+    -   Example: $TF_{data} = 2 / 7 = 0.29$ and $TF_{(others)} = 1 / 7 = 0.14$
+-   TF and TRF are often used interchangeably ☹
+:::
+
+## Corpora / Documents
+
+::: incremental
+-   *Corpora* is the plural of *corpus*
+-   We may have many *documents* or *corpora*
+-   Each *corpus* represents a distinct grouping of terms from others
+    -   Each *work* of Shakespeare
+    -   Each *statemen*t in our `sample_text` (see below)
+    -   etc.
+:::
+
+::: fragment
+Recall our sample statements
+
+```{r attr.output=NULL}
+sample_text
+```
+:::
+
+::: fragment
+(To save time later...) Which of these *statements* have the term "and" in them?
+:::
+
+## Corpora / Documents - Definitions
+
+::: incremental
+-   Let $D$ be the set of all documents
+
+    -   Example: $D = (statement1, statement2, ..., statement6)$
+
+-   Let $n_d$ by the total number of documents
+
+-   Each *document* is given either as a set $d \in D$ or indexed $d_1, d_2, ..., d_{n_D}$
+
+    -   Example: $d_1 = statement \ 1, d_2 = statement \ 2, ...$
+
+-   Let $D_t$ be the set of documents containing *term* $t$
+
+    -   Example: $D_{and} = (d_1, d_2, d_3, d_5)$ - all of these have the word "and" in them
+
+-   Let $n_{dt}$ be the total number of documents that contain term t (Ex: $n_{d,and} = 4$)
+
+-   ***Document** (Relative) **Frequency*** = $DF_{td} = n_{dt} / n_d$
+
+    -   Example: $n_{d,and} / n_d = 4/ 6 = 0.67$
+
+    -   Low values indicate rare terms, high values indicate common terms
+
+    -   Range of values is $1/n_d$ to 1 (for all terms in all documents)
+:::
+
+## Inverse Document Frequency (IDF)
+
+::: incremental
+-   **Initial *Inverse Document*** *(Relative) **Frequency (IDF)**:* $IDF'_{dt} = n_d / n_{dt}$
+
+    -   Example: $n_d / n_{dt} = 6/4 = 1.5$
+
+    -   Low values indicate [common]{.underline} terms, high values indicate [rare]{.underline} terms
+
+    -   Range of values: 1 to $n_d$
+
+    -   Think of it as a term rarity weight (like a sampling weight)
+
+-   **Base *IDF****:* $IDF_{dt} = log(IDF'_{dt}) = log(\frac{n_d}{n_{dt}})$
+
+    -   Range of values: $[log(1)=] \ 0$ to $log(n_d)$
+
+    -   This assigns a weight of 0 to any term that is contained in ALL documents!
+
+-   **Adjusted *IDF****:* $IDF_{dt} = log(\frac{1+n_d}{n_{dt}})$
+
+    -   Minimum weight $log(\frac{n_d+1}{n_{d}})$ \> 0, so no words completely excluded
+
+        -   Equal 0.095 for $n_d=10$ and 0.00995 for $n_d=100$
+
+    -   We'll see more on this later...
+
+-   There are other adjusted IDFs
+:::
+
+## Inverse Document Frequency (IDF) 2
+
+::: incremental
+-   Sometimes pre-processing is done to...
+
+    -   remove punctuation, stopwords, stemming (as we have seen)
+
+    -   convert numbers ("10" = "ten")
+
+    -   expand abbreviations ("Villanova U" = "Villanova University")
+
+    -   correct (clear) typographical errors
+
+<!-- Start here  -->
+
+-   **Term Frequency - Inverse Document Frequency (TF-IDF)**
+
+    -   Multiplies TF and IDF together
+    -   Identifies words that are prevalent in some documents but not others
+:::
+
+## Sample Text (Recall)
+
+::: fragment
+```{r attr.output=NULL}
+sample_words <- sample_df |> 
+  unnest_tokens(word, line)
+sample_words |> head(10)
+```
+:::
+
+## Sample Text - TF 1
+
+Term Frequency
+
+```{r}
+#| code-line-numbers: "2"
+sample_words |> 
+  count(num, word)
+```
+
+## Sample Text - TF 2
+
+Term (Relative) Frequency
+
+```{r}
+#| code-line-numbers: "3-4|5|"
+sample_words |> 
+  count(num, word) |> 
+  group_by(num) |> 
+  mutate(TF = n / sum(n)) |> 
+  ungroup() |> 
+  head(10)
+```
+
+## Sample Text - IDF 1
+
+::: fragment
+THINK about how to do this... (...and how to combine it, if you are done...)
+:::
+
+::: fragment
+```{r}
+sample_words |> 
+  distinct(num, word)  # removes n from count
+```
+:::
+
+## Sample Text - IDF 2
+
+Calculate Dt
+
+```{r}
+sample_words |> 
+  distinct(num, word) |> # ignore TF_td for now...
+  count(word, sort = T) |> # get D_t
+  rename(Dt = n) |>  # name it appropriately
+  head(10)
+```
+
+## Sample Text - IDF 3
+
+First 5 and last 5
+
+```{r}
+#| code-line-numbers: "2"
+sample_words |> distinct(num, word) |> count(word, sort = T) |> rename(Dt = n) |> 
+  slice(c(1:5, {n()-4}:n() ) )  
+```
+
+## Sample Text - IDF 4
+
+Calculate Document (relative) Frequency
+
+```{r}
+#| code-line-numbers: "2"
+sample_words |> distinct(num, word) |> count(word, sort = T) |> rename(Dt = n) |> 
+  mutate(DF = Dt / {sample_words |> distinct(num) |> nrow()}) |> 
+  slice(c(1:5,{n()-4}:n()))   # slice first 5 and last 5  
+```
+
+## Sample Text - IDF 5
+
+Calculate IDF and logIDF
+
+```{r}
+#| code-line-numbers: "3-4"
+sample_words |> distinct(num, word) |> count(word, sort = T) |> rename(Dt = n) |> 
+  mutate(DF = Dt / {sample_words |> distinct(num) |> nrow()},
+         IDF = 1 / DF,
+         logIDF = log(IDF)) |> 
+  slice(c(1:5,{n()-4}:n()))
+```
+
+## Sample Text - TFIDF 1
+
+(Recall) Get TFs
+
+```{r attr.output=NULL}
+sample_words |> 
+  count(num, word) |> 
+  group_by(num) |> 
+  mutate(TF = n / sum(n)) |> 
+  ungroup() |> 
+  head(10)
+```
+
+## Sample Text - TFIDF 2
+
+Merge TF and IDF
+
+```{r}
+sample_words_tfidf <- sample_words |> 
+  count(num, word) |> # term frequencies (not relative)
+  group_by(num) |> 
+  mutate(TF = n / sum(n)) |> # term frequencies (yes, relative)
+  ungroup() |> 
+  left_join(  # merge in IDF
+    sample_words |> 
+      distinct(num, word) |> # distinct words only
+      count(word) |> # document frequencies
+      rename(Dt = n) |> # ...names properly
+      mutate(DF = Dt / {sample_words |> distinct(num) |> nrow()},   # DF = Dt / D
+             IDF = 1 / DF, # Inverse of DF
+             logIDF = log(IDF),  # log of inverse of IDF
+             TFIDF = DF * logIDF
+             )
+    )
+sample_words_tfidf |> head()
+```
+
+## Sample Text - TFIDF 3
+
+```{r attr.output=NULL}
+sample_words_tfidf |> 
+  arrange(desc(TFIDF))
+```
+
+::: fragment
+What's going on?
+
+Remove stopwords?
+
+Too small of an example!
+:::
+
+## Shakespeare - TFIDF
+
+TF - Similar code to Sample Text
+
+```{r}
+ws_words <- all_works_df |> # from bardr package
+  unnest_tokens(word, content) # 977,165 words
+
+ws_words |> 
+  count(name, word) |> # term frequencies (not relative)
+  group_by(name) |> 
+  mutate(TF = n / sum(n)) |> # term frequencies (yes, relative)
+  ungroup() |> 
+  head(10)
+```
+
+## Shakespeare - TFIDF 2
+
+IDF - Similar code to Sample Text
+
+```{r}
+ws_idf0 <- ws_words |> 
+      distinct(name, word) |> # distinct words only
+      count(word) |> # document frequencies
+      rename(Dt = n) |> # ...names properly
+      mutate(DF = Dt / {ws_words |> distinct(name) |> nrow()},
+             IDF = log(1 / DF))
+ws_idf0 |> arrange(IDF) |> head(20)
+```
+
+:::: fragment
+<div>
+
+Anything in [all]{.underline} documents has a TF-IDF of 0! So...might want adjusted TF-IDF
+
+</div>
+::::
+
+## Shakespeare - TFIDF 3
+
+Adjusted $IDF_{dt} = log(\frac{1 + n_d}{n_{dt}})$ (instead of $IDF_{dt} = log(\frac{n_d}{n_{dt}})$)
+
+```{r}
+#| code-line-numbers: "6,8"
+ws_idf <- ws_words |> 
+      distinct(name, word) |> # distinct words only
+      count(word) |> # document frequencies
+      rename(Dt = n) |> # ...names properly
+      mutate(DF = Dt / {ws_words |> distinct(name) |> nrow()},
+             DF_adj = Dt / (1 + {ws_words |> distinct(name) |> nrow()}),
+             IDF = log(1 / DF),
+             IDF_adj = log(1 / DF_adj))
+ws_idf |> arrange(IDF_adj) |> head(20)
+```
+
+## Shakespeare - TFIDF 4
+
+Merge TF and IDF and calculate TF-IDF
+
+```{r attr.output=NULL}
+#| code-line-numbers: "6|7-8|9"
+ws_tfidf <- ws_words |>
+  count(name, word) |> # term frequencies (not relative)  # 147,721
+  group_by(name) |> 
+  mutate(TF = n / sum(n)) |> # term frequencies (yes, relative)
+  ungroup() |> 
+  left_join(ws_idf) |> 
+  mutate(TFIDF = TF * IDF,
+         TFIDF_adj = TF * IDF_adj)
+```
+
+## Shakespeare - TFIDF 5
+
+```{r attr.output=NULL}
+ws_tfidf |> head(20)
+```
+
+## Shakespeare - TFIDF 6
+
+In descending order
+
+```{r}
+ws_tfidf |> arrange(desc(TFIDF)) |> head()
+```
+
+::: fragment
+Not that informative...any ideas?
+:::
+
+## Shakespeare - TFIDF 7
+
+Prepare to explore further...
+
+```{r}
+#| eval: false
+ws_words_new <- ws_words # place holder for new code
+# TF
+ws_words_new |>
+  count(name, word) |> 
+  group_by(name) |> 
+  mutate(TF = n / sum(n)) |> 
+  ungroup() |> 
+  left_join(
+# IDF
+    ws_words_new |> 
+      distinct(name, word) |> 
+      count(word) |> 
+      rename(Dt = n) |> 
+      mutate(DF = Dt / {ws_words |> distinct(name) |> nrow()},
+             DF_adj = Dt / (1 + {ws_words |> distinct(name) |> nrow()}),
+             IDF = log(1 / DF),
+             IDF_adj = log(1 / DF_adj))) |>
+# TFIDF
+  mutate(TFIDF = TF * IDF,
+         TFIDF_adj = TF * IDF_adj) |> 
+  arrange(desc(TFIDF_adj)) |> 
+  head(50)
+```
+
+<!-- ## Shakespeare - TFIDF 5 -->
+
+<!-- Remove stopwords -->
+
+<!-- ```{r} -->
+
+<!-- ws_words_new <- ws_words |> anti_join(stop_words |> distinct(word)) -->
+
+<!-- # TF -->
+
+<!-- ws_words_new |> -->
+
+<!--   count(name, word) |>  -->
+
+<!--   group_by(name) |>  -->
+
+<!--   mutate(TF = n / sum(n)) |>  -->
+
+<!--   ungroup() |>  -->
+
+<!--   left_join( -->
+
+<!-- # IDF -->
+
+<!--     ws_words_new |>  -->
+
+<!--       distinct(name, word) |>  -->
+
+<!--       count(word) |>  -->
+
+<!--       rename(Dt = n) |>  -->
+
+<!--       mutate(DF = Dt / {ws_words |> distinct(name) |> nrow()}, -->
+
+<!--              DF_adj = Dt / (1 + {ws_words |> distinct(name) |> nrow()}), -->
+
+<!--              IDF = log(1 / DF), -->
+
+<!--              IDF_adj = log(1 / DF_adj)) -->
+
+<!--     ) |> -->
+
+<!-- # TFIDF -->
+
+<!--   mutate(TFIDF = TF * IDF, -->
+
+<!--          TFIDF_adj = TF * IDF_adj) |>  -->
+
+<!--   arrange(desc(TFIDF_adj)) |>  -->
+
+<!--   head(50) -->
+
+<!-- ``` -->
+
+<!-- ## Ideas -->
+
+<!-- Remove proper nouns (keep caps except first word of sentence, make first word lower unless it matches names, then remove all names and redo...) -->
+
+## Topic Modeling - LDA
+
+::: incremental
+-   Latent Dirichlet Allocation (LDA) is one form of topic modeling
+-   Algorithm
+    -   Every document is a mixture of topics and every topic is a mixture of words
+    -   Calculate per-topic-per-word probabilities ( $\beta$ )
+-   In R...
+    -   A document-term-matrix (DTM) is an object in R (see `tm` package) - compact, but high dimensional
+    -   `tidytext::tidy()` turns a Document-Term Matrix (DTM) into a tidy data frame
+    -   `tidytext::cast()` turns a tidy one-term-per-row data into a matrix
+:::
+
+## Shakespeare - LDA
+
+Tidy text format
+
+```{r attr.output=NULL}
+ws_words |> # from above
+  count(name, word) |> 
+  head(20)
+```
+
+## Shakespeare - LDA 2
+
+Document Term Matrix format
+
+```{r}
+ws_dtm <- ws_words |>
+  count(name, word) |> 
+  cast_dtm(name, word, n)
+```
+
+::: fragment
+```{r attr.output=NULL}
+ws_dtm
+```
+:::
+
+::: fragment
+```{r attr.output=NULL}
+ws_dtm |> str()
+```
+:::
+
+## Shakespeare - LDA 3
+
+LDA function in `topicmodels` package
+
+```{r}
+ws_dtm |> LDA(k = 2)   # k = number of topics
+```
+
+::: fragment
+Then calculate Word-Topic probabilities ($\beta$ s).
+:::
+
+::: fragment
+Each beta value is the probability of being generated from that topic
+:::
+
+::: fragment
+```{r}
+ws_dtm |> LDA(k = 2) |> tidy(matrix = "beta")
+```
+:::
+
+## Shakespeare - LDA 4
+
+Most common terms per topic
+
+```{r}
+#| code-line-numbers: "2|3|5|"
+ws_dtm |> LDA(k = 2) |> tidy(matrix = "beta") |> 
+  group_by(topic) |> # within each topic
+  slice_max(beta, n=5) |> # choose the best 5
+  ungroup() |> 
+  arrange(topic, desc(beta)) # sort them
+```
+
+::: fragment
+What do we learn about this?
+:::
+
+## Shakespeare - LDA 5
+
+Remove stopwords first...
+
+```{r}
+#| eval: false
+stopwords_ws <- readRDS("stopwords_ws.rds")  # read in Shakespearean stopwords
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 2) |> 
+  tidy(matrix = "beta") |>
+  mutate(topic = paste0("topic",topic)) |> 
+  group_by(topic) |> 
+  slice_max(beta, n=10) |> 
+  ungroup() |> 
+  ggplot() +
+  aes(beta, term |> reorder(beta), fill = topic |> as.factor()) +
+  geom_col(show.legend = F) +
+  facet_wrap(~topic, scales = "free") +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 5
+
+Remove stopwords first...
+
+```{r}
+#| echo: false
+stopwords_ws <- readRDS("stopwords_ws.rds")  # read in Shakespearean stopwords
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 2) |> 
+  tidy(matrix = "beta") |> 
+  mutate(topic = paste0("topic",topic)) |> 
+  group_by(topic) |> 
+  slice_max(beta, n=10) |> 
+  ungroup() |> 
+  ggplot() +
+  aes(beta, term |> reorder(beta), fill = topic |> as.factor()) +
+  geom_col(show.legend = F) +
+  facet_wrap(~topic, scales = "free") +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 6
+
+Greatest difference in beta - use log(ratio) to make symmetrical
+
+```{r}
+#| eval: false
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 2) |> 
+  tidy(matrix = "beta") |> 
+  mutate(topic = paste0("topic",topic)) |> 
+  pivot_wider(names_from = topic, values_from = beta) |> 
+  # filter(topic1 > 0.001 | topic2 > 0.001) |> # remove very rare words in both
+  mutate(log_ratio = log(topic2/topic1),
+         rank_high = min_rank(log_ratio),
+         rank_low = min_rank(-log_ratio)) |> 
+  filter(rank_high <= 10 | rank_low <= 10) |> 
+  ggplot() +
+  aes(log_ratio, term |> reorder(log_ratio)) +
+  geom_col(show.legend = F) +
+  geom_hline(yintercept = 10.5, lty = 2) +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 6
+
+Greatest difference in beta - use log(ratio) to make symmetrical
+
+```{r}
+#| echo: false
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 2) |> 
+  tidy(matrix = "beta") |> 
+  mutate(topic = paste0("topic",topic)) |> 
+  pivot_wider(names_from = topic, values_from = beta) |> 
+  # filter(topic1 > 0.001 | topic2 > 0.001) |> # remove very rare words in both
+  mutate(log_ratio = log(topic2/topic1),
+         rank_high = min_rank(log_ratio),
+         rank_low = min_rank(-log_ratio)) |> 
+  filter(rank_high <= 10 | rank_low <= 10) |> 
+  ggplot() +
+  aes(log_ratio, term |> reorder(log_ratio)) +
+  geom_col(show.legend = F) +
+  geom_hline(yintercept = 10.5, lty = 2) +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 7
+
+Four categories instead of two
+
+```{r}
+#| eval: false
+#| code-line-numbers: "6"
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 4) |> 
+  tidy(matrix = "beta") |> 
+  mutate(topic = paste0("topic",topic)) |> 
+  group_by(topic) |> 
+  slice_max(beta, n=10) |> 
+  ungroup() |> 
+  ggplot() +
+  aes(beta, term |> reorder(beta), fill = topic |> as.factor()) +
+  geom_col(show.legend = F) +
+  facet_wrap(~topic, scales = "free") +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 7
+
+Four categories instead of two
+
+```{r}
+#| echo: false
+ws_words |> 
+  count(name, word) |> 
+  anti_join(stop_words |> distinct(word)) |> # remove stopwords
+  anti_join(stopwords_ws |> data.frame(word=_)) |> # remove stopwords
+  cast_dtm(name, word, n) |> 
+  LDA(k = 4) |> 
+  tidy(matrix = "beta") |> 
+  mutate(topic = paste0("topic",topic)) |> 
+  group_by(topic) |> 
+  slice_max(beta, n=10) |> 
+  ungroup() |> 
+  ggplot() +
+  aes(beta, term |> reorder(beta), fill = topic |> as.factor()) +
+  geom_col(show.legend = F) +
+  facet_wrap(~topic, scales = "free") +
+  scale_y_reordered()
+```
+
+## Shakespeare - LDA 8
+
+Other ideas???
+
+<!-- Group by sentiment first, then try to identify other sentiment words this way... -->
+
+<!-- ## Enron...revisited??? -->
+
+## Flowchart
+
+From [tidytextmining.com](https://www.tidytextmining.com/)
+
+![](images/Text%20Mining%20Flowchart%20from%20tidytextmining.png){width="642"}
+
+## Resources
+
+-   Topic Modeling
+
+    -   [`topicmodels` package](https://cran.r-project.org/web/packages/topicmodels/index.html)
+    -   [CRAN task view for Natural Language Processing](https://cran.r-project.org/web/views/NaturalLanguageProcessing.html)
+    -   <https://tidytextmining.com/topicmodeling>
+    -   [https://afit-r.github.io/text_conversion](https://afit-r.github.io/text_conversionhttps://afit-r.github.io/text_conversion)
+
+-   Potential project topic
+
+    -   I found a github site with what appears to be the [Epstein Files](https://github.com/epstein-docs/epstein-docs.github.io). Anyone...?

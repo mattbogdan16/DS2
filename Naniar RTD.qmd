@@ -1,0 +1,306 @@
+---
+title: "RTD: Naniar"
+format: revealjs
+editor: visual
+embed-resources: true
+---
+
+```{r setup}
+#| echo: false
+library(tidyverse)
+library(ggplot2)
+library(naniar)
+library(palmerpenguins)
+library(dplyr)
+penguins <- penguins
+```
+
+## RTD: naniar Package
+
+::: incremental
+-   **Information/installation**:
+
+    -   naniar is found [here](https://cran.r-project.org/web/packages/naniar/index.html) on CRAN
+
+    -   Simply install in the console with: install.packages("naniar")
+
+-   **Purpose**:
+
+    -   allows for easier manipulation and visualization of missing data
+
+-   Pronunciation:
+
+    -   "Narnia" (NAHR-nee-uh)
+:::
+
+## Main Functions
+
+::: incremental
+-   Summarize missing data
+
+    -   both numerical and categorical
+
+-   Visualizations of the missing data
+
+-   Shadow matrices
+
+-   Missing completely at random (MCAR) statistical test
+:::
+
+## Summarize Shorthand:
+
+::: fragment
+-   n_miss() and n_complete(): total number of missing and present values
+
+-   pct_miss() and pct_complete(): percentage of total values that are missing and present
+
+```{r}
+#| echo: true
+#| eval: false
+n_miss(penguins)
+n_complete(penguins)
+pct_miss(penguins)
+pct_complete(penguins)
+```
+
+```{r}
+n_miss(penguins)
+n_complete(penguins)
+pct_miss(penguins)
+pct_complete(penguins)
+```
+:::
+
+## Summarize Missing Data
+
+::: incremental
+-   miss_var_summary() provides the number of missing values and the percent missing in that variable
+
+-   miss_var_table() gives insight into the number of missings in a variable
+
+-   miss_case_summary() gives number and percentage of missings for each row
+
+-   miss_case_table() provides frequency table of missings by case/row
+:::
+
+## Summarize:
+
+::: fragment
+miss_var_summary and miss_var_table
+
+```{r}
+#| echo: true
+#| eval: false
+miss_var_summary(penguins)
+miss_var_table(penguins)
+```
+
+```{r}
+miss_var_summary(penguins)
+miss_var_table(penguins)
+# 3 var with 0 missing makes up 37.5%
+```
+:::
+
+## Summarize:
+
+::: fragment
+miss_case_summary and miss_case_table
+
+```{r}
+#| echo: true
+#| eval: false
+miss_case_summary(penguins)
+miss_case_table(penguins)
+```
+
+```{r}
+head(miss_case_summary(penguins))
+miss_case_table(penguins)
+```
+:::
+
+## Visualize Missing Data
+
+::: incremental
+-   gg_miss_var(): bar chart of missings by variable
+-   vis_miss(): heatmap display of where missing values are found
+-   gg_miss_case(): helps to identify cases with many missing values
+-   gg_miss_fct(): explores missingness along a certain variable
+-   gg_miss_upset(): diplays connections between missing data
+:::
+
+## Visualization: gg_miss_var()
+
+::: fragment
+Bar chart of missing values by variable
+
+```{r}
+#| echo: true
+#| eval: false
+gg_miss_var(penguins)
+```
+
+```{r}
+gg_miss_var(penguins)
+```
+:::
+
+## Visualization: vis_miss()
+
+::: fragment
+A heatmap display of where missing values are found
+
+```{r}
+#| echo: true
+#| eval: false
+vis_miss(penguins)
+```
+
+```{r}
+vis_miss(penguins)
+```
+:::
+
+## Visualization: gg_miss_case()
+
+::: fragment
+Helps to identify cases/rows with many missing values
+
+```{r}
+#| echo: true
+#| eval: false
+gg_miss_case(penguins)
+```
+
+```{r}
+gg_miss_case(penguins)
+```
+:::
+
+## Visualization: gg_miss_fct()
+
+::: fragment
+Exploring missing values across a factor. ex: species
+
+```{r}
+#| echo: true
+#| eval: false
+gg_miss_fct(penguins, fct = species)
+```
+
+```{r}
+gg_miss_fct(penguins, fct = species)
+```
+:::
+
+## Visualization: gg_miss_upset()
+
+::: fragment
+Diplays connections to missing data
+
+```{r}
+#| echo: true
+#| eval: false
+gg_miss_upset(penguins)
+```
+
+```{r}
+gg_miss_upset(penguins)
+```
+:::
+
+## Displaying Missing Data
+
+::: fragment
+Comparing bill length (mm) to body mass (g)
+
+```{r}
+#| echo: true
+#| eval: false
+ggplot(data = penguins, aes(x = bill_length_mm, y = body_mass_g, color = sex)) +
+  geom_point()
+```
+
+```{r}
+ggplot(data = penguins, aes(x = bill_length_mm, y = body_mass_g, color = sex)) +
+  geom_point() 
+```
+
+A warning message comes up to alert users of the missing data
+:::
+
+## Displaying Missing Data
+
+::: fragment
+Missing points are included at 10% below the minimum
+
+```{r}
+#| echo: true
+#| eval: false
+ggplot(data = penguins, aes(x = bill_length_mm, y = body_mass_g, color = sex)) +
+  geom_point() + geom_miss_point()
+```
+
+```{r}
+ggplot(data = penguins, aes(x = bill_length_mm, y = body_mass_g, color = sex)) +
+  geom_point() + geom_miss_point()
+```
+:::
+
+## Shadow Matrices: as_shadow()
+
+::: fragment
+A binary indication of whether or not a piece of data is missing
+
+```{r}
+#| echo: true
+#| eval: false
+head(penguins)
+head(as_shadow(penguins))
+```
+
+```{r}
+head(penguins)
+head(as_shadow(penguins))
+```
+:::
+
+## Shadow Matrices: nabular()
+
+::: fragment
+```{r}
+#| echo: true
+#| eval: false
+nabular(penguins)
+```
+
+```{r}
+penguins1 <- penguins[, c("species", "island", "bill_length_mm")]
+nabular(penguins1)
+```
+:::
+
+## Statistical Test of Missing Completely at Random
+
+::: fragment
+MCAR Null Hypothesis: data missing completely at random
+
+```{r}
+#| echo: true
+#| eval: false
+mcar_test(penguins)
+```
+
+```{r}
+mcar_test(penguins)
+```
+
+High p-value: the missing data is believed to be missing completely at random
+:::
+
+## Works Cited
+
+-   [Naniar Website](https://naniar.njtierney.com/)
+
+-   [CRAN Naniar Website](https://cran.r-project.org/web/packages/naniar/vignettes/getting-started-w-naniar.html)

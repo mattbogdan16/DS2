@@ -1,0 +1,144 @@
+---
+title: "DS2 HW3"
+author: "Matthew Bogdan"
+format: pdf
+execute:
+  message: false
+  warning: false
+  echo: true
+editor: 
+  markdown: 
+    wrap: sentence
+---
+
+The `babynames` dataset in the `babynames` packages contains all births in the U.S. from 1880 to 2015 in which there were at least 5 births of that *sex-name* dyad in that year.
+(A "dyad" is a combination of two variables, "triad" is three, etc.)
+
+Create a dataset called `babynames_total` that totals `births` across all years.
+(Note: The case in the new dataset should be `sex` and `name`, which means that each of these dyads should appear only once in the dataset.)
+
+Use this dataset to calculate what is asked below:
+
+```{r setup}
+library(babynames)
+library(dplyr)
+library(tidyverse)
+library(stringr)
+
+```
+
+## 1) 10 most popular names
+
+```{r}
+babynames_total <- babynames |>
+  group_by(name, sex) |>
+  summarize(births = sum(n)) |>
+  arrange(desc(births))
+
+head(babynames_total, births, n=10)
+
+
+```
+
+## 2) Least popular names
+
+a.  What is the smallest value of `births` in the dataset?
+b.  How many *sex-name* have that many births?
+c.  Based on the way the data were assembled, explain why there are so many.
+
+```{r}
+min(babynames_total$births)
+## This ^ gives 5 which I use below
+
+count5 <- sum(babynames_total$births == "5")
+print(count5)
+    
+```
+
+The minimum number of births per name_sex dyad is 5, and there were 15,477 instances of a dyad having exactly 5 births.
+This is because it only counts dyads that have at least 5 births in a certain year, so 5 is the minimum.
+
+## 3) 10 most popular [boys']{.underline} names that end in a vowel
+
+```{r}
+vowel_m_10 <- babynames_total |>
+  filter(sex == "M") |>
+  filter(str_sub(name, -1) %in% c("a","e","i","o","u"))
+
+head(vowel_m_10, births, n=10)
+
+```
+
+I had to ask chatGPT for help on only selecting the vowel after I used sub_str to take the last character.
+I originally tried to use "\[aeiou\]" to do this, but I could not figure it out.
+
+## 4) 10 most popular [girls']{.underline} names with joe/jo suffix
+
+Find the 10 most popular girls' names that end in "joe" or "jo", excluding the names "Joe", and "Jo".
+For this, problem, you should include all spellings, whether or not they are capitalized (so, for example, "Mary Jo" counts as ending in "jo")
+
+```{r}
+joejo_f <- babynames_total |>
+  filter(sex == "F") |>
+  mutate(name_lower = str_to_lower(name)) |>
+  filter(str_sub(name_lower, -3) == "joe" | str_sub(name_lower, -2) == "jo") |>
+  filter(!name_lower %in% c("joe", "jo"))
+
+head(joejo_f, births, n=10)
+
+```
+
+## 5) Allnameslikethis
+
+Did we need to worry about case in the last problem?
+To answer this, verify the following:
+
+a.  There are no spaces in any names
+b.  The first letter is always capitalized
+c.  No other letters are capitalized
+
+```{r}
+#check for spaces
+spaceinname <- babynames_total |>
+  filter(str_detect(name," "))
+head(spaceinname)
+
+#check for first letter capitalized (by looking for lowercase)
+vowelfirst <- babynames_total |>
+  filter(str_sub(name, 1, 1) %in% ("^[a-z]"))
+head(vowelfirst)
+
+#check for all other letters capitalized
+otherupper <- babynames_total |>
+  filter(str_count(name, "[A-Z]") > 1)
+head(otherupper)
+  
+
+
+
+```
+
+Because we already verified that all names started with a capital letter, I just checked to see if any have more than 1.
+If we were unable to verify that all started with a capital letter, I would remove the first letter from the strings and then switch the 1 in my code for a 0.
+
+#### The problems below are optional, since they are not working with text, but I thought they provided an interesting challenge.
+
+## 6) Closest to the average (optional)
+
+Calculate the average number of births by *sex-name*.
+Which *sex-name* is closest to that number?
+Do this algorithmically in one pipeline, meaning no saving any objects and no typing in the average yourself.
+
+```{r}
+babynames_total |> 
+  mutate(average = mean(births)) |> 
+  mutate(difference = abs(average - births)) |> 
+  arrange(difference) 
+print(head(babynames_total, difference, n=3))
+
+```
+
+## 7) 10 most common cross-sex names (optional)
+
+Show the most common names that are given both to males and to females.
+You will have to make a decision about how to quantify this - I recommend not looking just at total births (male + female).

@@ -1,0 +1,410 @@
+---
+title: "Text: Words 2c"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    embed-resources: true
+    css: "../DS2slides.css"
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| include: false
+knitr::opts_chunk$set(attr.output = 'class="fragment"')
+library(tidyverse)
+library(wordcloud)
+library(tm)
+library(tidytext)
+library(SnowballC)
+RandJ0 <- read_file("Romeo and Juliet Entire Play.txt")
+RandJ <- readRDS("RandJ.rds")
+stopwords_ws <- readRDS("stopwords_ws.rds")
+RandJ_sentences <- RandJ0 |>
+  str_split("\n") |>
+  unlist() |>
+  str_squish() |>
+  data.frame(text = _) |>
+  filter(str_length(text) > 0) |>
+  filter(word(text,1) != str_to_upper(word(text,1))) |>
+  filter(str_sub(text,1,1) != "/", str_sub(text,-1) != "/") |>
+  mutate(text2 = str_remove_all(text,"\\[.*\\]")) |>
+  pull(text2) |> 
+  data.frame(lines = _) |> 
+  mutate(line_num = lines |> str_detect("[\\.\\!\\?]$") |> cumsum() |> lag(1) |> replace(1,0)) |> 
+  group_by(line_num) |>
+  summarize(sentence = lines |> str_to_lower() |> str_c(collapse = " ")) |> 
+  select(-line_num)
+```
+
+## n-grams
+
+-   n-grams are n consecutive words (2 = bigrams, 3 = trigrams, etc.)
+-   n-grams do not cross sentence boundaries (.)
+-   Character n-grams are called "character shingles"
+
+## RandJ bigrams
+
+```{r}
+RandJ_bigrams <- RandJ_sentences  |>
+  unnest_tokens(words2, sentence, "ngrams", n=2)
+RandJ_bigrams
+```
+
+## RandJ bigrams 2
+
+```{r}
+RandJ_bigrams |> count(words2, sort = T) |> head(10)
+```
+
+::: fragment
+Identify stopwords
+:::
+
+## RandJ bigrams 3
+
+```{r}
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ") |> 
+  # could also use word function: word1 = (words2,1)
+  mutate(stop1 = word1 %in% stopwords(),
+         stop2 = word2 %in% stopwords(),
+         num_stop = stop1 + stop2) |> 
+  head(10)
+```
+
+## RandJ bigrams 4
+
+```{r}
+#| code-line-numbers: "6-7"
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         num_stop = stop1 + stop2) |> 
+  filter(num_stop < 2) |> 
+  count(words2, sort = T) |> 
+  head(10)
+```
+
+## RandJ bigrams 5
+
+```{r}
+#| code-line-numbers: "6-7"
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         num_stop = stop1 + stop2) |> 
+  filter(num_stop == 0) |> 
+  count(words2, sort = T) |> 
+  head(10)
+```
+
+## RandJ trigrams
+
+```{r}
+RandJ_sentences |>
+  unnest_tokens(words3, sentence, "ngrams", n=3) |> 
+  separate(words3, into = c("word1", "word2", "word3"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         stop3 = word3 %in% stopwords() | word3 %in% stopwords_ws, 
+         num_stop = stop1 + stop2 + stop3) |> 
+  filter(num_stop == 0) |> 
+  count(words3, sort = T) |> 
+  head(10)
+```
+
+## RandJ trigrams 2
+
+What if we ignore the sentence boundaries?
+(What do we expect?)
+
+```{r}
+RandJ |>
+  pull(text) |> 
+  str_c(collapse = " ") |> 
+  data.frame(text = _) |> 
+  unnest_tokens(words3, text, "ngrams", n=3) |> 
+  separate(words3, into = c("word1", "word2", "word3"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         stop3 = word3 %in% stopwords() | word3 %in% stopwords_ws, 
+         num_stop = stop1 + stop2 + stop3) |> 
+  filter(num_stop == 0) |> 
+  count(words3, sort = T) |> 
+  head(10)
+```
+
+## `tm` package
+
+The `tm` package has other functions to do similar things.
+Works well on Corpora...
+
+```{r}
+RandJ_sentences |> 
+  head(10) |> 
+  pull(sentence) |> 
+  removeNumbers() |> 
+  removePunctuation() |> 
+  removeWords(stopwords("english")) |> 
+  stripWhitespace()
+```
+
+## Stemming with `SnowballC` package
+
+```{r}
+RandJ |> 
+  mutate(stem = wordStem(text)) |> 
+  head(10)
+```
+
+::: fragment
+```{r}
+RandJ |> 
+  mutate(stem = wordStem(text)) |> 
+  filter(text != stem) |> 
+  count(text, stem, sort = T)
+```
+:::
+
+## Stemming with `SnowballC` package 2
+
+```{r}
+RandJ |> 
+  anti_join(stop_words, by = c("text" = "word")) |> # faster way
+  mutate(stem = wordStem(text)) |> 
+  filter(text != stem) |> 
+  count(text, stem, sort = T)
+```
+
+::: fragment
+Interesting...
+:::
+
+## Visualization of n-grams
+
+Uses `igraph` and `ggraph` package
+
+```{r}
+#| eval: false
+library(igraph)
+library(ggraph)
+set.seed(20260210)
+
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         num_stop = stop1 + stop2) |> 
+  filter(num_stop == 0) |> 
+  count(words2, word1, word2, sort = T) |>   # start here
+  drop_na(words2) |> 
+  filter(n > 2) |> # with filter n > 2, did it with filter n > 1 as well
+  graph_from_data_frame() %>%
+  ggraph(layout = "fr") +
+  # geom_edge_link() +  # no arrows
+  geom_edge_link(arrow=grid::arrow(type = "closed", length = unit(0.1,"inches")), alpha = 0.5) +  # add arrows
+  geom_node_point() +
+  geom_node_text(aes(label = name), vjust = 1, hjust = 1)
+```
+
+## Visualization of n-grams (filter n > 2)
+
+```{r}
+#| echo: false
+library(igraph)
+library(ggraph)
+set.seed(20260210)
+
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         num_stop = stop1 + stop2) |> 
+  filter(num_stop == 0) |> 
+  count(words2, word1, word2, sort = T) |>   # start here
+  drop_na(words2) |> 
+  filter(n > 2) |> 
+  graph_from_data_frame() %>%
+  ggraph(layout = "fr") +
+  # geom_edge_link() +  # no arrows
+  geom_edge_link(arrow=grid::arrow(type = "closed", length = unit(0.1,"inches")), alpha = 0.5) +  # add arrows
+  geom_node_point() +
+  geom_node_text(aes(label = name), vjust = 1, hjust = 1)
+```
+
+
+## Visualization of n-grams (filter n > 1)
+
+```{r}
+#| echo: false
+library(igraph)
+library(ggraph)
+set.seed(20260210)
+
+# with filter n > 1
+RandJ_bigrams |> 
+  separate(words2, into = c("word1", "word2"), sep = " ", remove = F) |> 
+  mutate(stop1 = word1 %in% stopwords() | word1 %in% stopwords_ws, 
+         stop2 = word2 %in% stopwords() | word2 %in% stopwords_ws, 
+         num_stop = stop1 + stop2) |> 
+  filter(num_stop == 0) |> 
+  count(words2, word1, word2, sort = T) |>   # start here
+  drop_na(words2) |> 
+  filter(n > 1) |>
+  graph_from_data_frame() %>%
+  ggraph(layout = "fr") +
+  # geom_edge_link() +  # no arrows
+  geom_edge_link(arrow=grid::arrow(type = "closed", length = unit(0.1,"inches")), alpha = 0.5) +  # add arrows
+  geom_node_point() +
+  geom_node_text(aes(label = name), vjust = 1, hjust = 1)
+```
+
+
+## Enron - Background
+
+Material modified from Rebecca Nugent
+
+See [Wikipedia page](https://en.wikipedia.org/wiki/Enron_scandal) for more
+
+[The Rise and Fall of Enron - The Biggest Scandal in the History of American Finance](https://www.youtube.com/watch?v=NvslpOUDaHo): 6:46
+
+Mark-to-Market Accounting - valuing assets based on predictions of future prices, rather than historical ones
+
+Timeline:
+
+-   In 1985, Kenneth Lay merges two companies forming Enron
+
+-   In mid-1980s, companies incl.
+    Enron successfully lobbied for deregulation of electricity markets allowing for trading futures
+
+-   In 1990, Jeffrey Skilling joined Enron; President/COO in 1997
+
+-   In late 1990s, Enron invested heavily in new entities ostensibly run by CFO Andy Fastow whose debts were kept of Enron’s books
+
+-   In 2000, California experienced periods of extremely high electricity pricing; energy companies including Enron were accused of driving up prices through market manipulation
+
+-   The Federal Energy Regulatory Commission’s decision not to refund this money was controversial; Enron was accused of overt influence
+
+-   Enron filed for bankruptcy in Dec 2001; Arthur Andersen later was found to have knowingly destroyed related audit documents
+
+-   Largest bankruptcy in U.S. history; criminal charges for several C-level executives; thousands of jobs and billions in investments lost
+
+-   Post-Enron - Sarbanes-Oxley Act (US Congress 2002) to provide oversight for accounting of public companies
+
+## Enron - Emails
+
+-   During the bankruptcy and accompanying SEC investigations, Senators Feinstein and Cantwell filed a Freedom of Information Act (FOIA) request to make public evidence related the investigation, including about 1.5 million emails from Enron employees.
+
+-   The emails were used to determine if there was forethought related to the accounting fraud or the alleged energy market manipulation.
+    However, they also provided analytical insights into the inner workings of a corporation at all levels.
+    What do people talk about?
+
+-   To better characterize the company’s communication as well as individual email tendencies, we might ask the following:
+
+    -   What are common email topics?
+
+    -   How frequently are they discussed?
+
+    -   How do these topics change over time?
+
+    -   How do these topics change across people?
+
+## Enron - Example Email
+
+Example email text from the inbox of Kenneth Lay, former CEO:
+
+*Ken, I have been working to put together the business agenda for the Management Conference in November. The theme I am proposing is ”Reinventing Enron ... Again!” I believe the theme is timely as we celebrate our 15 year history and address significant changes for the future.*
+
+*Dear Friends, Family and Wedding Party, I am attaching a tentative itinerary for the wedding weekend. Some of the times for transportation and hair appointments may change as we finalize the schedules, but for the most part, this should help you plan your weekend. We do not have a golf outing planned but I am assured the Four Seasons and Hilton can help arrange golf groups for wedding guests.*
+
+Different topics tend to use different words/phrases; we might also see differences in length, use of punctuation, typographical errors.
+
+5000 emails - Wordcloud
+
+![](images/Enron%201.png){width="303"}
+
+Emails from Four Executives - Lay, Skilling, Fastow, and Gilsan
+
+![](images/Enron%202.png){width="371"}
+
+![](images/Enron%203.png){width="350"}
+
+## Castro
+
+-   Text mining of [all]{.underline} of Fidel Castro's speeches
+-   read in using UCS-2LE encoding, to remove special characters
+-   1,128 speeches from 1959 to 2008, read in using `list.files()`
+
+![](images/Castro%20Files.png){width="371"}
+
+## Castro - Quantify Differences
+
+For each word in each speech:
+
+-   If the length of the “word” was equal to 1 but was not an alphanumeric value, it was deleted.
+    -   This was necessary because there were seemingly invisible characters that R thought were words
+    -   This is likely due to encoding inconsistencies
+-   If the word is NA, it was deleted (coding artifact)
+-   If the length of the word was greater than 40, delete it
+    -   This occurred a few times, and always denoted a filepath within the document
+-   All words converted to lower case
+
+::: fragment
+For each word, calculated:
+
+-   *pueblo_distance* - the distance to the nearest occurrence of Pueblo.
+-   *happy_word* - was the word in the following list? felicidad, feliz, felices, alegría, alegre, alegres, alegro, alegran, alegraron, contenta, contento, contentos, alegramos, alegrías, alegraba, alegrar, júbilo.
+:::
+
+::: fragment
+For each speech, calculated:
+
+o   *year* – value from 1959 to 2008
+
+o   *cycle* – 1 -7, as defined from ??? 
+LS?
+
+o   *words* = \# of words in the speech
+
+o   *prop_nonhappy* = the proportion of non-happiness words that have the word pueblo within 20 words of it (Pueblo Distance \<= 20)
+
+o   *prop_happy* = the proportion of happiness words that have the word pueblo within 20 words of it (Pueblo Distance \<= 20)
+
+o   *ratio* = *prop_happy / prop_nonhappy*
+:::
+
+::: fragment
+For each cycle, calculated - *prop_nonhappy*, *prop_happy*, and *ratio*
+:::
+
+## Castro - Final Graphs
+
+::::: columns
+::: column
+![](images/Castro Final Graph.png)
+:::
+
+::: column
+![](images/Castro Final Graph Ratio.png)
+:::
+:::::
+
+## Resources
+
+-   [tidytextmining.com](https://www.tidytextmining.com)
+
+-   [tidytext package (CRAN)](https://cran.r-project.org/web/packages/tidytext)
+
+-   [tidytext vignette](https://cran.r-project.org/web/packages/tidytext/vignettes/tidytext.html) (using [janeaustenr](https://cran.r-project.org/web/packages/janeaustenr/index.html) package)
+
+-   [posit hex stickers](https://github.com/rstudio/hex-stickers)
+
+-   Lexicons for Stopwords - [onix](http://www.lextek.com/manuals/onix/stopwords1.html), [SMART](https://www.jmlr.org/papers/volume5/lewis04a/lewis04a.pdf) (2004), and [snowball](http://snowball.tartarus.org/algorithms/english/stop.txt)

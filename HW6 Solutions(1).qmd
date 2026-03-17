@@ -1,0 +1,266 @@
+---
+title: "HW6 (Sample) Solutions"
+author: "Data Science 2"
+editor: visual
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+library(tidyverse)
+library(tidytext)
+library(schrute)
+library(janitor)
+centertitles <- theme(plot.title = element_text(hjust = 0.5),
+                      plot.subtitle = element_text(hjust = 0.5))
+```
+
+# The Office
+
+Let's continue to work with *The Office* text from the [schrute](https://cran.r-project.org/web/packages/schrute/index.html) package.
+
+Checking the new `se` variable, which is season and episode - wound up not using it...
+
+```{r}
+theoffice |>
+  mutate(se = paste0("s",season,"-e",ifelse(episode>=10,"","0"),episode)) |> 
+  count(se, season, episode)
+```
+
+# Sentiment Analysis
+
+# Over Time
+
+Calculate the sentiment score (positive - negative) for each episode, and plot this variable over time.
+
+```{r}
+theoffice |>
+  # mutate(se = paste0(season,"\n",ifelse(episode>=10,"","0"),episode)) |> 
+  # select(season, air_date, text) |> # keep season so that we can separate lines later
+  unnest_tokens(word, text) |> 
+  inner_join(sentiments) |> 
+  group_by(season, air_date) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+  ggplot() +
+  aes(air_date |> as.Date(),
+      sent_score, 
+      group = season |> as.factor(),
+      color = season |> as.factor()
+      ) +
+  geom_line(show.legend = F) +
+  geom_point(show.legend = F) +
+  geom_hline(yintercept = 0, lty = 2) +
+  scale_x_date(date_breaks = "1 year", labels = year) +
+  labs(x = "Air Date (Color = Season)",
+       y = "Sentiment Score",
+       title = "The Office: Sentiment Score over Time") +
+  centertitles
+```
+
+# By Rating
+
+Create a scatterplot of the `imdb_rating` versus the sentiment score (positive - negative), where the case is again an episode. Decide whether a linear model is a good fit to this relationship (optional, if you have had modeling classes, what model looks best?). Comment on what you find.
+
+If we are going to model it later, let's make it a data frame
+
+```{r}
+sent_rate <- theoffice |> 
+  unnest_tokens(word, text) |> 
+  inner_join(sentiments) |> 
+  group_by(season, air_date, imdb_rating) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop")
+sent_rate |> head()
+```
+
+Scatterplot
+
+```{r}
+sent_rate |> 
+  ggplot() +
+  aes(sent_score, imdb_rating) +
+  geom_point(aes(color = season |> as.factor())) +
+  geom_smooth() +
+  labs(y = "IMDB Rating",
+       x = "Sentiment Score",
+       color = "Season",
+       title = "The Office: Rating vs. Sentiment Score") +
+  centertitles
+```
+
+Definitely Non-linear! (Don't need color aesthetic in graphs below)
+
+```{r}
+sent_rate |> 
+  ggplot() +
+  aes(sent_score, imdb_rating) +
+  geom_point() +
+  # geom_smooth() +  # make it wider
+  geom_smooth() +  # make it wider
+  geom_smooth(method = lm, # linear model
+              color = "purple", 
+              lty = 2, # dashed line
+              se = F  # suppress the confidence bands
+  ) +  
+  geom_smooth(method = lm, 
+              formula = y ~ poly(x,2),  # quadratic model
+              color = "red", 
+              lty = 2, # dashed line
+              se = F  # suppress the confidence bands
+  ) +
+  labs(y = "IMDB Rating",
+       x = "Sentiment Score",
+       color = "Season",
+       title = "The Office: Rating vs. Sentiment Score",
+       subtitle = "Purple is linear, Red is Quadratic") +
+  centertitles
+```
+
+More positive sentiment is a higher rated episode, but only at the higher end.
+
+```{r}
+lm(imdb_rating ~ poly(sent_score,2), data = sent_rate) |> summary()
+
+lm(imdb_rating ~ poly(sent_score,4), data = sent_rate) |> summary()  # not signif, so not needed
+```
+
+# Sentiment Negation
+
+Identify at least a few negations that change the sentiment values based on the text. Use this to recreate the graphs above (or do this first, then create the graphs).
+
+```{r}
+reversal_words <- c("not", "no", "none", "never", "negative", "neither", "nor")
+
+theoffice_revsem <- theoffice |>
+  mutate(se = paste0(season,"\n",ifelse(episode>=10,"","0"),episode)) |>
+  select(season, se, air_date, text, imdb_rating) |>
+  unnest_tokens(bigram, text, "ngrams", n=2) |> 
+  separate(bigram, into = c("word1","word2"), sep = "\\s+") |> 
+  inner_join(sentiments |> rename(sentiment0 = sentiment),
+             by = c("word2" = "word")) |> 
+  mutate(sentiment =case_when(
+    word1 %in% reversal_words & sentiment0 == "positive" ~ "negative",
+    word1 %in% reversal_words & sentiment0 == "negative" ~ "positive",
+    T ~ sentiment0))
+
+theoffice_revsem |>  tabyl(sentiment0, sentiment)
+theoffice_revsem |> filter(sentiment0 == "negative", sentiment == "positive")
+```
+
+```{r}
+theoffice_revsem |> 
+  group_by(season, se, air_date, imdb_rating) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+  ggplot() +
+  aes(sent_score, imdb_rating) +
+  geom_point() +
+  geom_smooth() +
+  labs(y = "IMDB Rating",
+       x = "Sentiment Score",
+       color = "Season",
+       title = "The Office: Rating vs. Sentiment Score") +
+  centertitles
+  
+
+theoffice_revsem |> 
+  group_by(season, se, air_date, imdb_rating) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+  lm(imdb_rating ~ poly(sent_score,2), data = _) |> 
+  summary()
+
+# coefficients are a bit different
+```
+
+Exploring changes vs. IMDB
+
+```{r}
+theoffice_revsem |> 
+  group_by(season, se, air_date, imdb_rating) |> 
+  summarize(pos_score0 = sum(sentiment0 == "positive"),
+            neg_score0 = sum(sentiment0 == "negative"),
+            sent_score0 = pos_score0 - neg_score0,
+            pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+  ggplot() +
+  aes(x = sent_score0, y = imdb_rating, xend = sent_score, yend = imdb_rating, 
+      color = sent_score > sent_score0) +
+  geom_segment(arrow = arrow(length = unit(2,"mm"))) +
+  labs(y = "IMDB Rating",
+       x = "Sentiment Score",
+       title = "The Office: Rating vs. Sentiment Score",
+       subtitle = "Reversal-adjusted") +
+  scale_color_discrete(name = "Reversal is more...", labels = c("Negative", "Positive")) +
+  centertitles
+```
+
+Exploring changes from base
+
+```{r}
+theoffice_revsem |> 
+  group_by(season, se, air_date, imdb_rating) |> 
+  summarize(pos_score0 = sum(sentiment0 == "positive"),
+            neg_score0 = sum(sentiment0 == "negative"),
+            sent_score0 = pos_score0 - neg_score0,
+            pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+  ggplot() +
+  aes(x = air_date |> as.Date(), xend = air_date |> as.Date(),
+      y = 0, yend = sent_score - sent_score0, 
+      color = sent_score > sent_score0) +
+  geom_segment(arrow = arrow(length = unit(2,"mm"))) +
+  scale_x_date(date_breaks = "1 year", labels = year) +
+  labs(title = "Change in Sentiment w/Reversals",
+       x = "Air Date") +
+  scale_color_discrete(name = "Reversal is more...", labels = c("Negative", "Positive")) +
+  geom_hline(yintercept = 0, lty = 2) +
+  centertitles
+```
+
+```{r}
+theoffice_revsem |> 
+  group_by(season, se, air_date, imdb_rating) |> 
+  summarize(pos_score0 = sum(sentiment0 == "positive"),
+            neg_score0 = sum(sentiment0 == "negative"),
+            sent_score0 = pos_score0 - neg_score0,
+            pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |> 
+ggplot() +
+  aes(air_date |> as.Date(),
+      sent_score, 
+      group = season |> as.factor(),
+      color = season |> as.factor()
+      ) +
+  geom_line(show.legend = F) +
+  geom_point(show.legend = F) +
+  geom_line(aes(y = sent_score0), lty = 2, show.legend = F) +
+  geom_point(aes(y = sent_score0), shape = 0, show.legend = F) +
+  geom_hline(yintercept = 0, lty = 2) +
+  scale_x_date(date_breaks = "1 year", labels = year) +
+  labs(x = "Air Date (Color = Season, Square = Original sent_score)",
+       y = "Sentiment Score",
+       title = "The Office: Sentiment Score over Time") +
+  centertitles
+```

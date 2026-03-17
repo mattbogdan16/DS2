@@ -1,0 +1,741 @@
+---
+title: "Text: Strings I"
+author: "<br>Data Science 2"
+editor: visual
+format:
+  revealjs:
+    theme: serif
+    highlight-style: tango
+    embed-resources: true
+    slide-number: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+#| echo: false
+library(tidyverse)
+```
+
+## Text
+
+1.  **Strings**
+
+    -   String manipulation
+    -   `stringr` package - [CRAN](https://cran.r-project.org/web//packages/stringr/index.html) and [stringr (tidyverse) website](https://stringr.tidyverse.org/)
+    -   Some of this material based on work of [Gaston Sanchez](www.gastonsanchez.com/Handling_and_Processing_Strings_in_R.pdf)
+
+2.  **Words**
+
+3.  **Text Mining**
+
+## Changing the Case
+
+`str_to_*()`
+
+-   `str_to_lower()`
+-   `str_to_upper()`
+-   `str_to_title()`
+-   `str_to_sentence()`
+
+::: fragment
+```{r}
+#| eval: false
+str_to_lower("Villanova")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_to_lower("Villanova")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+state.name |> str_to_upper() |> _[1:5]  # "_" instead of "."
+```
+:::
+
+<!-- Show data.frame(word = _) as alternative -->
+
+::: fragment
+```{r}
+#| echo: false
+state.name |> str_to_upper() |> _[1:5]  # "_" instead of "."
+```
+:::
+
+## Substrings
+
+::: incremental
+-   `stringr::str_sub()` or `base::substr()`
+-   Syntax: `str_sub(string,start,end)`
+:::
+
+::: fragment
+```{r}
+str_sub("Villanova",1,1)        # extracts the first value
+```
+:::
+
+::: fragment
+```{r}
+str_sub("Villanova",6,9)        # extracts our nickname
+```
+:::
+
+::: fragment
+```{r}
+str_sub("Villanova",6)      # another version (6 to end)
+```
+:::
+
+::: fragment
+```{r}
+str_sub("Villanova",-4)     # another version (4th from end to end)
+```
+:::
+
+::: fragment
+```{r}
+str_sub(state.name,1,3) |> head()
+```
+:::
+
+<!-- ::: fragment -->
+
+<!-- ```{r} -->
+
+<!-- abbreviate(state.name) |> head()  # another option -->
+
+<!-- ``` -->
+
+<!-- ::: -->
+
+## Find Character Strings I
+
+-   `str_which(vector, pattern)`
+    -   similar to `base::grep`
+    -   identifies the indices of matches
+
+::: fragment
+```{r}
+#| eval: false
+str_which(c("Aardvark","Anteater","Alligator"),"k")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_which(c("Aardvark","Anteater","Alligator"),"k")
+```
+:::
+
+::: fragment
+-   `str_subset(vector, pattern)`
+    -   similar to `base::grep(value=T)`
+    -   identifies the values of matches
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_subset(c("Aardvark","Anteater","Alligator"),"k") 
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_subset(c("Aardvark","Anteater","Alligator"),"k") 
+```
+:::
+
+## Find Character Strings II
+
+::: fragment
+-   `str_detect(vector, pattern)`
+    -   similar to `base::grepl`
+    -   produces logical vector instead of count
+    -   useful for using with mutate or other functions that require vectors (did someone say R?!?)
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_detect(c("Aardvark","Anteater","Alligator"),"k")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_detect(c("Aardvark","Anteater","Alligator"),"k")
+```
+:::
+
+## Find Character Strings III
+
+::: incremental
+-   Series of characters
+-   You can use "\[\]" to identify series of characters
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_detect(c("Aardvark","Anteater","Alligator"),"[gk]")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_detect(c("Aardvark","Anteater","Alligator"),"[gk]")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_which(state.name,"V")  # lists all states with a V in it
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_which(state.name,"V")  # lists all states with a V in it
+```
+:::
+
+::: fragment
+-   Actually, it lists the index
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_subset(state.name,"V")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_subset(state.name,"V")
+```
+:::
+
+## Find Character Strings IV
+
+::: fragment
+-   Hey, what happened to Pennsylvania?
+:::
+
+::: fragment
+```{r}
+str_subset(str_to_upper(state.name),"V")
+```
+:::
+
+::: fragment
+```{r}
+str_subset(state.name,"[Vv]")  # searches for "V" or "v"
+```
+:::
+
+## Find and Replace
+
+-   `str_replace(string, pattern, replacement)` - replaces [first]{.underline} occurrence (`str_replace_all()` does all)
+
+::: fragment
+```{r}
+#| eval: false
+# two options to remove spaces from state names...
+str_replace_all(state.name, " ", "")
+str_remove_all(state.name, " ")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_remove_all(state.name, " ")
+```
+:::
+
+## Counting String Occurrence
+
+-   `str_count(string,pattern)`
+
+::: fragment
+```{r}
+#| eval: false
+str_count("pneumonoultramicroscopicsilicovolcanoconiosis","[aeiou]")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_count("pneumonoultramicroscopicsilicovolcanoconiosis","[aeiou]")
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+fruit <- c("apple", "banana", "pear", "pineapple")
+str_count(fruit, "a")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+fruit <- c("apple", "banana", "pear", "pineapple")
+str_count(fruit, "a")
+```
+:::
+
+::: fragment
+-   What is this asking for?
+
+```{r}
+#| eval: false
+has_ss <- str_count(str_to_lower(state.name),"ss")
+
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+has_ss <- str_count(str_to_lower(state.name),"ss")
+```
+:::
+
+````{=html}
+<!--
+
+```{r mp_curiosity}
+# str_count(str_to_lower("Sssnake talk"),"ss")  # MP curiosity
+```
+
+-->
+````
+
+::: fragment
+```{r}
+#| eval: false
+state.name[has_ss>0]
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+state.name[has_ss>0]
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+state.name[has_ss>1]
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+state.name[has_ss>1]
+```
+:::
+
+::: fragment
+```{r}
+#| eval: false
+str_count(read_file("https://en.wikipedia.org/wiki/Villanova_University"),"Villanova")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+str_count(read_file("https://en.wikipedia.org/wiki/Villanova_University"),"Villanova")
+```
+:::
+
+## Paste (Concatenate)
+
+::: fragment
+```{r}
+#| eval: false
+paste("Pi is ",pi)
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+paste("Pi is ",pi)
+```
+:::
+
+::: fragment
+```{r}
+paste("Pi is about",round(pi,5))
+```
+:::
+
+::: fragment
+```{r}
+ifelse(pi == 22/7, "Pi is equal to 22/7", "Pi is not equal to 22/7")
+```
+:::
+
+::: fragment
+```{r}
+paste("Pi=",pi)
+```
+:::
+
+::: fragment
+```{r}
+paste("Pi=",pi,sep="")
+```
+:::
+
+::: fragment
+```{r}
+paste0("Pi=",pi)  # shortcut for paste with sep=""
+```
+:::
+
+::: fragment
+For different length vectors, you can combine values
+
+```{r}
+#| eval: false
+paste("MAT",1:5,sep="-")
+```
+:::
+
+::: fragment
+```{r}
+#| echo: false
+paste("MAT",1:5,sep="-")
+```
+:::
+
+## Using Paste in Titles I
+
+Plot `displ` vs. all other numeric (from `mpg`)
+
+```{r}
+#| eval: false
+#| code-line-numbers: "1|2|3|4|5"
+mpg |> 
+  select(where(is.numeric), -year) |>  # select numeric, except year
+  pivot_longer(cols = -displ) |>   # reshape data to do all plots
+  ggplot() + aes(displ, value) + geom_point() +
+  facet_wrap(~name, scales = "free_y")
+```
+
+<!-- Show mpg data pivoted first -->
+
+::: fragment
+```{r}
+#| echo: false
+mpg |> 
+  select(where(is.numeric), -year) |>
+  pivot_longer(cols = -displ) |> 
+  ggplot() + aes(displ, value) + geom_point() +
+  facet_wrap(~name, scales = "free_y")
+```
+:::
+
+## Using Paste in Titles II
+
+```{r}
+#| eval: false
+#| code-line-numbers: "4-5,7"
+mpg |> 
+  select(where(is.numeric), -year) |> 
+  pivot_longer(cols = -displ) |> 
+  group_by(name) |>
+  mutate(name_cor = paste0(name," (r = ",cor(displ, value) |> round(3),")")) |> 
+  ggplot() + aes(displ, value) + geom_point() +
+  facet_wrap(~name_cor, scales = "free_y")
+```
+
+::: fragment
+```{r}
+#| echo: false
+mpg |> 
+  select(where(is.numeric), -year) |>   # select numeric except year
+  pivot_longer(cols = -displ) |> 
+  group_by(name) |>
+  mutate(name_cor = paste0(name," (r = ",cor(displ, value) |> round(3),")")) |> 
+  ggplot() + aes(displ, value) + geom_point() +
+  facet_wrap(~name_cor, scales = "free_y")
+```
+:::
+
+## Your Turn 1 - Data for part F {.smaller}
+
+The Washington Post compiles a database of every fatal shooting in the United States by a police officer in the line of duty since January 1, 2015. The Post is tracking more than a dozen details about each killing — including the race of the deceased, the circumstances of the shooting, and whether the person was armed — by culling local news reports and monitoring independent databases, such as Killed by Police and Fatal Encounters. In some cases, The Post conducted additional reporting. The Post is documenting only shootings in which a police officer, while on duty, shot and killed a civilian — circumstances that most closely parallel the 2014 killing of Michael Brown in Ferguson, MO. The Post is not tracking deaths of people in custody, fatal shootings by off-duty officers, or deaths in which police gunfire did not kill the individual. The FBI and the Centers for Disease Control and Prevention log fatal shootings by police, but officials acknowledge that their data is incomplete. The data can be found [here](https://raw.githubusercontent.com/washingtonpost/data-police-shootings/refs/heads/master/v1/fatal-police-shootings-data.csv).
+
+## Your Turn 1 {.smaller}
+
+a.  Choose five people's names and enter them into a vector
+
+b.  Extract the first three characters of each name
+
+c.  Combine the first and last letter of name into a character string (of length 2)
+
+d.  Create two variables, then graph these by name
+
+    i)  the number of vowels in each person's name
+    ii) The proportion of vowels in each person's name
+
+e.  Choose any website and identify the number of times a specific word appears on it
+
+f.  Using the shooting data, determine the proportion of times:
+
+    i.  `"gun"` is the first three letters of `armed`
+    ii. `"gun"` is in any part of `armed`
+
+## Your Turn 1 - Solutions abc
+
+::: fragment
+```{r}
+#a,b,c, ,e
+
+#a
+names_bogdan <- c("Darlene","Christopher","Matthew","Michael","Catherine")
+
+#b
+str_sub(names_bogdan,1,3)
+
+#c
+str_remove_all(paste(str_sub(names_bogdan,1,1),str_sub(names_bogdan,-1)), " ")
+
+#e
+str_count(read_file("http://coltsnecktrack.com/"),"Meet")
+```
+:::
+
+::: fragment
+```{r}
+#d
+
+num_vowel <- str_count(str_to_lower(names_bogdan),"[aeiou]")
+
+num_characters <- str_count(str_to_lower(names_bogdan))
+
+prop_vowel <- num_vowel / num_characters
+
+
+bogdan_data <- data.frame(
+  names = names_bogdan,
+  vowels0 = names_bogdan |> str_count("[aeiou]"),
+  vowels = names_bogdan |> str_to_lower() |> str_count("[aeiou]")) |>
+  mutate(
+    vowels_y = ifelse(
+      vowels == 0,
+      smithposners |> str_to_lower() |> str_count("[aeiou]"),
+      vowels),
+    prop_vowels = vowels / str_length(names)
+  )
+
+
+
+
+```
+:::
+
+## Your Turn 1 - Solutions d
+
+:::::: columns
+::: column
+```{r}
+
+#| code-line-numbers: "3"
+#| 
+
+ggplot(sp_df) +
+
+  aes(x = names |> reorder(desc(vowels)),
+
+      y = vowels) +
+
+  geom_col(fill="blue") +
+
+  labs(x = "Name", y = "# Vowels", title = "Your Turn d.i.")
+
+```
+:::
+
+:::: column
+::: fragment
+```{r}
+
+#| code-line-numbers: "3"
+
+ggplot(sp_df) +
+
+  aes(x = names |> reorder(desc(vowels)),
+
+      y = prop_vowels) +
+
+  geom_col(fill="blue") +
+
+  labs(x = "Name", y = "Proportion of Vowels", title = "Your Turn d.ii.")
+
+```
+:::
+::::
+::::::
+
+## Your Turn 1 - Solutions f
+
+```{r}
+
+#| echo: false
+
+shooting_data <- read.csv("https://raw.githubusercontent.com/washingtonpost/data-police-shootings/refs/heads/master/v1/fatal-police-shootings-data.csv")
+
+
+
+```
+
+::: fragment
+```{r}
+
+#| eval: false
+
+shoot <- read_csv("https://raw.githubusercontent.com/washingtonpost/data-police-shootings/refs/heads/master/v1/fatal-police-shootings-data.csv")
+
+# f1 - Option 1
+
+shoot |> nrow()
+
+shoot |> filter(str_sub(armed,1,3) == "gun") |> nrow()
+
+{shoot |> filter(str_sub(armed,1,3) == "gun") |> nrow()} / {shoot |> nrow()}
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| echo: false
+
+shoot |> nrow()
+
+shoot |> filter(str_sub(armed,1,3) == "gun") |> nrow()
+
+{shoot |> filter(str_sub(armed,1,3) == "gun") |> nrow()} / {shoot |> nrow()}
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| eval: false
+
+# f1 - Option 2a
+
+shoot |> mutate(gun = str_sub(armed,1,3) == "gun") |> summarize(mean(gun, na.rm = T))
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| echo: false
+
+shoot |> mutate(gun = str_sub(armed,1,3) == "gun") |> summarize(mean(gun, na.rm = T))
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| eval: false
+
+# f1 - Option 2b
+
+shoot |> mutate(gun = str_sub(armed,1,3) == "gun") |> pull(gun) |> mean(na.rm = T)
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| echo: false
+
+shoot |> mutate(gun = str_sub(armed,1,3) == "gun") |> pull(gun) |> mean(na.rm = T)
+
+```
+:::
+
+## Your Turn 1 - Solutions f II
+
+::: fragment
+```{r}
+
+#| eval: false
+
+# f2 - Option 1
+
+shoot |> mutate(gun = str_detect(armed, "gun")) |> pull(gun) |> mean(na.rm = T)
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| echo: false
+
+shoot |> mutate(gun = str_detect(armed, "gun")) |> pull(gun) |> mean(na.rm = T)
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| eval: false
+
+# f2 - Extension
+
+shoot |> filter(str_detect(armed,"gun")) |> count(armed, sort = T)
+
+```
+:::
+
+::: fragment
+```{r}
+
+#| echo: false
+
+shoot |> filter(str_detect(armed,"gun")) |> count(armed, sort = T)
+
+```
+:::

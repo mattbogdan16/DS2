@@ -1,0 +1,352 @@
+---
+title: "Text Mining Project"
+author: "Matthew Bogdan"
+editor: visual
+format:
+  html:
+    embed-resources: true  # make sure to leave this in, if you render to HTML
+execute:
+  echo: true  # make sure to leave this as true, so I can see your code
+  message: false
+  warning: false
+---
+
+# Text Mining Project
+
+```{r setup}
+library(dplyr)
+library(tidytext)
+library(ggplot2)
+library(janitor)
+library(scales)
+library(babynames)
+library(stringr)
+
+data("stop_words")
+```
+
+# 1) Stranger Things Data
+
+```{r}
+strangerthings <- readRDS(file = "Stranger-Things-Text.rds")
+```
+
+Each case corresponds to an episode in a season. There is a "season," "episode," and "text" variable. The "text" variable appears to be each word spoken in that episode. There seems to be some instructions/clarifications in brackets "\[ \]" and also some numbers to signify the "act" of the episode.
+
+# 2) Term Frequencies
+
+### 2a) Most Common Word
+
+```{r, 2a}
+strangeword <- strangerthings |>
+  unnest_tokens(output = word, input = text)
+
+### most common word with everything in
+strangewordcounts <- strangeword |>
+  count(word, sort = TRUE)
+head(strangewordcounts)
+
+### remove stop words
+other_stop_words <- data.frame(word = c("yeah", "hey", "uh", "um"))
+
+names_stop <- babynames |>
+  group_by(name) |>
+  summarise(total = sum(n)) |>
+  filter(total > 1000) |>
+  mutate(word = str_to_lower(name)) |>
+  distinct(word)
+  
+strangerclean <- strangeword |>
+  anti_join(stop_words) |>
+  anti_join(other_stop_words) |>
+  anti_join(names_stop) |>
+  count(word, sort = TRUE)
+head(strangerclean)
+```
+
+The most common word with out altering the text is "you" with 7277 occurrences, followed by "I" and "the." Once I removed the common stops words (using tidytext and visually seeing what other stop words to remove) and names from babynames that occur over 1,000 times, "shit" is the most common non-stop word at 583 occurrences.
+
+### 2b) Graph of Number of Words by Episode
+
+```{r, 2b}
+episode_count<- strangeword |>
+  group_by(season, episode) |>
+  summarise(count = n(), .groups = "drop")
+
+ggplot(episode_count, aes(x = episode, y = count, fill = factor(season))) +
+  geom_col() +
+  scale_x_continuous(breaks = c(1:8)) +
+  scale_y_continuous(breaks = c(2000, 4000, 6000, 8000)) +
+  facet_wrap(~ season) +
+  labs(title = "Word Count Per Episode by Season",
+    x = "Episode",
+    y = "Word Count",
+    fill = "Season")
+           
+```
+
+It appears that the later seasons have higher word counts per episode, and the series finale is much higher than any other episode. In general, the trend seems to be that the total number of words per episode (and thus, season), increases as the seasons pass. The first two seasons have counts between 3- and 4,000 words (roughly) per episode, where season three mostly falls in the 4- to 6,000 counts. Seasons four and five are larger, with counts averaging about 6,000 per episode.
+
+### 2c) Villain Frequency by Season
+
+```{r, 2c}
+villain_names <- c("demogorgon", "flayer", "vecna", "upside")
+
+villain_counts <- strangeword |>
+  filter(word %in% villain_names) |>
+  group_by(season, word) |>
+  summarise(count = n(), .groups = "drop")
+
+ggplot(villain_counts, aes(x = factor(season), y = count, fill = word)) +
+  geom_col(position = "dodge") +
+  labs(title = "Stranger Things Villain Mentions Per Season",
+    x = "Season",
+    y = "Number of Mentions",
+    fill = "Villain")
+```
+
+Vecna seems to be significantly the most mentioned villain, despite only being mentioned in seasons four and five. Demogorgon is mentioned in each season, the upside down is mentioned in all but season three, but I seem to remember it being in the season (the portal below the mall opened by the Russians). In general, villains are more commonly mentioned in the later seasons.
+
+### **2d) Character Names**
+
+```{r, 2d}
+names_st <- c("mike", "nancy", "max", "eleven", "el", 
+  "dustin", "steve", "lucas", "joyce", "jonathan", "hopper", "holly", 
+  "robin", "billy", "eddie", "henry")
+
+names_counts <- strangeword |>
+  filter(word %in% names_st) |>
+  mutate(word = case_when(
+    word %in% c("el", "eleven") ~ "eleven",
+    TRUE ~ word)) |>
+  group_by(word) |>
+  summarise(count = n(), .groups = "drop")
+
+ggplot(names_counts, aes(x = reorder(word, -count), y = count)) +
+  geom_col() +
+  labs(title = "Stranger Things Names Mentions",
+    x = "Name",
+    y = "Number of Mentions")
+```
+
+Using the names I found to be the 15 most common (from 2a before stop words were removed), I found that Eleven is the most mentioned, though I combined "el" and "eleven" counts for this. The top 15 characters are all mentioned at least 100 times, with the higher end being over 500 for Eleven and the next five being mentioned over 300 times.
+
+# 3) Sentiment Analysis
+
+```{r, 3}
+strangeword |>
+  inner_join(sentiments) |> 
+  group_by(season, episode) |> 
+  summarize(pos_score = sum(sentiment == "positive"),
+            neg_score = sum(sentiment == "negative"),
+            sent_score = pos_score - neg_score,
+            .groups = "drop") |>
+  mutate(season_episode = season * 10 + episode) |>
+  ggplot() +
+  aes(x = season_episode, y = sent_score, group = season |> as.factor(),
+      color = season |> as.factor()
+      ) +
+  scale_x_continuous(labels = label_number(scale = 1e-1)) +
+  geom_line(show.legend = F) +
+  geom_point(show.legend = F) +
+  geom_hline(yintercept = 0, lty = 2) +
+  labs(title = "Sentiment Score Per Episode - Stranger Things",
+    x = "Season",
+    y = "Sentiment Score")
+```
+
+Based on the graph, it seems that the show gets more negative as time goes on. Season 4 and 5 have no positive episodes at all. However, the last episode in each season (not season 1) gets more positive.
+
+# 4) TFIDF
+
+```{r, 4 season}
+### per season
+strangewordtfidf <- strangerthings |>
+  unnest_tokens(output = word, input = text)
+
+other_stop_words <- data.frame(word = c("yeah","hey","uh","um"))
+
+names_stop <- babynames |>
+  group_by(name) |>
+  summarise(total = sum(n)) |>
+  filter(total > 1000) |>
+  mutate(word = str_to_lower(name)) |>
+  distinct(word)
+
+strangerwords <- strangewordtfidf |>
+  anti_join(stop_words, by = "word") |>
+  anti_join(other_stop_words, by = "word") |>
+  anti_join(names_stop, by = "word") |>
+  filter(str_detect(word, "^[a-z]+$"))
+
+### compute TF across season counts
+season_counts <- strangerwords |>
+  count(season, word) |>
+  group_by(season) |>
+  mutate(TF = n / sum(n)) |>
+  ungroup()
+
+### compute IDF across seasons
+season_df <- strangerwords |>
+  distinct(season, word) |>
+  count(word) |>
+  rename(Dt = n) |>
+  mutate(DF = Dt / n_distinct(strangerwords$season),
+    DF_adj = Dt / (1 + n_distinct(strangerwords$season)),
+    IDF = log(1 / DF),
+    IDF_adj = log(1 / DF_adj))
+
+season_tfidf <- season_counts |>
+  left_join(season_df, by = "word") |>
+  mutate(TFIDF = TF * IDF,
+    TFIDF_adj = TF * IDF_adj)
+
+### top 10 words per season
+top_season_words <- season_tfidf |>
+  group_by(season) |>
+  slice_max(TFIDF_adj, n = 10) |>
+  arrange(season, desc(TFIDF_adj)) |>
+  ungroup()
+
+### plot it
+top_season_words |>
+  mutate(word = reorder_within(word, TFIDF_adj, season)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(season))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ season, scales = "free_y", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(title = "Top TF-IDF Words Per Season - Stranger Things",
+    x = "Word",
+    y = "TF-IDF Score")
+```
+
+```{r, 4 episode}
+### per episode
+
+episode_counts <- strangerwords |>
+  count(season, episode, word) |>
+  group_by(season, episode) |>
+  mutate(TF = n / sum(n)) |>
+  ungroup()
+
+### compute IDF across episodes
+total_episodes <- n_distinct(paste(strangerwords$season, strangerwords$episode))
+
+episode_df <- strangerwords |>
+  distinct(season, episode, word) |>
+  count(word) |>
+  rename(Dt = n) |>
+  mutate(DF = Dt / total_episodes,
+    DF_adj = Dt / (1 + total_episodes),
+    IDF = log(1 / DF),
+    IDF_adj = log(1 / DF_adj))
+
+### join and compute TF-IDF
+episode_tfidf <- episode_counts |>
+  left_join(episode_df, by = "word") |>
+  mutate(
+    TFIDF = TF * IDF,
+    TFIDF_adj = TF * IDF_adj
+  )
+
+### top 10 words per episode
+top_episode_words <- episode_tfidf |>
+  group_by(season, episode) |>
+  slice_max(TFIDF_adj, n = 10) |>
+  arrange(season, episode, desc(TFIDF_adj)) |>
+  ungroup()
+
+### plot
+top_episode_words |>
+  filter(season == 1) |>
+  mutate(word = reorder_within(word, TFIDF_adj, episode)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(episode))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ episode, scales = "free", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(
+    title = "Top TF-IDF Words Per Episode - Stranger Things Season 1",
+    x = "Word",
+    y = "TF-IDF Score") + 
+  theme(axis.text.y = element_text(size = 5))
+
+top_episode_words |>
+  filter(season == 2) |>
+  mutate(word = reorder_within(word, TFIDF_adj, episode)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(episode))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ episode, scales = "free", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(
+    title = "Top TF-IDF Words Per Episode - Stranger Things Season 2",
+    x = "Word",
+    y = "TF-IDF Score") + 
+  theme(axis.text.y = element_text(size = 5))
+
+top_episode_words |>
+  filter(season == 3) |>
+  mutate(word = reorder_within(word, TFIDF_adj, episode)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(episode))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ episode, scales = "free", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(
+    title = "Top TF-IDF Words Per Episode - Stranger Things Season 3",
+    x = "Word",
+    y = "TF-IDF Score") + 
+  theme(axis.text.y = element_text(size = 5))
+
+top_episode_words |>
+  filter(season == 4) |>
+  mutate(word = reorder_within(word, TFIDF_adj, episode)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(episode))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ episode, scales = "free", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(
+    title = "Top TF-IDF Words Per Episode - Stranger Things Season 4",
+    x = "Word",
+    y = "TF-IDF Score") + 
+  theme(axis.text.y = element_text(size = 5))
+
+top_episode_words |>
+  filter(season == 5) |>
+  mutate(word = reorder_within(word, TFIDF_adj, episode)) |>
+  ggplot(aes(x = word, y = TFIDF_adj, fill = factor(episode))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ episode, scales = "free", labeller = label_both) +
+  coord_flip() +
+  scale_x_reordered() +
+  labs(
+    title = "Top TF-IDF Words Per Episode - Stranger Things Season 5",
+    x = "Word",
+    y = "TF-IDF Score") + 
+  theme(axis.text.y = element_text(size = 5))
+```
+
+1\) For the by season TF-IDF analysis, it seems to make sense. In season 1, I believe Will got lost in "Mirkwood," and I think he was calling for "Mom" a lot. In season 2, "Dart" is the mini demogorgon, the "rainbow" room was were Eleven and the others were trained on psychic powers, and the boys went as the "ghostbusters" for Halloween. Season three had the "Russians" under the "Mall," and Robin and Steve worked at "Scoops" Ahoy, and the "carnival" was happening at that time. I do not really remember an episode by episode basis, but a lot of the words overlap between the season length and episode length TF-IDF.
+
+# 5) Further Explorations (Optional)
+
+**Not necessarily exploring with coding, but I noticed in season 5 episode 2, Fernando was one of the top words in the TFIDF, and upon investigation, it was indeed from the ABBA song. There also seems to be another mention of a song in episode 6 with "Runnin' up that Hill" from Kate Bush. I remember these songs being used on TikToks about the show.**
+
+# 6) Comments
+
+**Please answer the following questions:**
+
+1.  How familiar are you with the show "Stranger Things"? (Never seen it / watched some of it / watched it / huge fun)
+
+    I have watched some of it. I watched the first three seasons so I am familiar.
+
+2.  When you needed coding support, where did you go? (Google, which LLM?, Github Copilot, etc.)
+
+    I used Google a lot for formatting of plots (the scale_x- and scale_y_continuous functions, also was introduced to the scales package). I did use Claude for 2a and removing other stop words and names, as I did not make those lists into data frames initially and it was giving me errors. For the TDIDF analysis, I asked Claude how I could display all of the seasons and episodes at once, but the image was way too cramped and the solutions it gave me I did not like. Since it was only five seasons I chose to just paste the code for each season's plot at the end. I also referenced the lecture qmd files quite a bit.
+
+3.  How often did you seek coding support? (I expect answers ranging from never to a few times per assignment to a few times per chunk to for every function that I ran)
+
+    It was not too often, maybe 6 Google searches and two LLM searches.

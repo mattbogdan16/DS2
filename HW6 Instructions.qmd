@@ -1,0 +1,117 @@
+---
+title: "HW6 Instructions"
+author: "Data Science 2"
+editor: visual
+format:
+  html:
+    embed-resources: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r setup}
+library(tidyverse)
+library(tidytext)
+library(schrute)
+
+
+data("sentiments")
+
+
+office <- theoffice
+```
+
+# The Office
+
+Let's continue to work with *The Office* text from the [schrute](https://cran.r-project.org/web/packages/schrute/index.html) package.
+
+# Sentiment Analysis
+
+### Over Time
+
+```{r}
+office_sent <- office |> 
+  unnest_tokens(word, text) |> 
+  inner_join(sentiments, by = "word") |> 
+  group_by(season, episode, episode_name, air_date, imdb_rating) |>
+  summarize(
+    pos_sent = sum(sentiment == "positive"),
+    neg_sent = sum(sentiment == "negative"),
+    sent_score = pos_sent - neg_sent,
+    sent_ratio = pos_sent / neg_sent,
+    .groups = "drop") |>
+  mutate(air_date = as.Date(air_date))
+
+ggplot(office_sent, aes(x = air_date, y = sent_score)) +
+  geom_point() +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(title = "Sentiment Score Over Time", x = "Air Date", y = "Sentiment Score")
+
+ggplot(office_sent, aes(x = air_date, y = sent_ratio)) +
+  geom_point() +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(title = "Sentiment Ratio Over Time", x = "Air Date", y = "Sentiment Ratio")
+
+  
+```
+
+Whether you are looking at the sentiment score or ratio, there is an abundance of positivity in The Office episodes. I do not really see a trend as time goes on, but the majority of episodes fall in the 25-100 score.
+
+### By Rating
+
+```{r}
+lm_fit <- lm(imdb_rating ~ sent_score, data = office_sent)
+summary(lm_fit)
+
+ggplot(office_sent, aes(x = sent_score, y = imdb_rating)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(title = "Sentiment Score vs IMDB Rating", x = "Sentiment Score", y = "IMDB Rating")
+```
+
+I do not think a linear model is a good fit for this relationship, but it does point out a small general positive association between sentiment score and IMDB rating. Using the linear model from above, we can interpret that for every additional score in the sentiment score, we would predict that the IMBD score to increase by an average of 0.003475 points. I used a linear model where IMDB score is what we were predicting based on sentiment score.
+
+### Sentiment Negation
+
+```{r}
+
+reversal_words <- c("not", "no", "never", "nor")
+
+office_neg <- office |> 
+  unnest_tokens(bigram, text, token = "ngrams", n = 2) |> 
+  separate(bigram, into = c("word1", "word2"), sep = " ") |> 
+  inner_join(sentiments |> rename(sentiment0 = sentiment),
+             by = c("word2" = "word"))
+
+office_neg <- office_neg |> 
+  mutate(sentiment = case_when(
+      word1 %in% reversal_words & sentiment0 == "positive" ~ "negative",
+      word1 %in% reversal_words & sentiment0 == "negative" ~ "positive",
+      TRUE ~ sentiment0))
+
+office_sent_neg <- office_neg |> 
+  group_by(season, episode, episode_name, air_date, imdb_rating) |>
+  summarize(
+    pos_sent = sum(sentiment == "positive"),
+    neg_sent = sum(sentiment == "negative"),
+    sent_score = pos_sent - neg_sent,
+    .groups = "drop") |>
+  mutate(air_date = as.Date(air_date))
+
+ggplot(office_sent_neg, aes(x = air_date, y = sent_score)) +
+  geom_point() +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(title = "Sentiment Score Over Time (with negation)", x = "Air Date", y = "Sentiment Score")
+
+lm_fit <- lm(imdb_rating ~ sent_score, data = office_sent_neg)
+summary(lm_fit)
+
+ggplot(office_sent_neg, aes(x = sent_score, y = imdb_rating)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(title = "Sentiment Score (with negation) vs IMDB Rating", x = "Sentiment Score", y = "IMDB Rating")
+```
+
+With negation, there appears to be an increase in the number of episodes that are net negative, and a general trend of a decrease in sentiment score. The linear model is nearly identical to that without negation.

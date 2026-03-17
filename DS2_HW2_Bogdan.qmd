@@ -1,0 +1,71 @@
+---
+title: "DS2 HW2"
+author: "Instructions"
+format: revealjs
+  html:
+    self-contained: true
+---
+
+```{r setup}
+#| echo: false
+library(tidyverse)
+library(ggplot2)
+library(corrplot)
+
+```
+
+# Bullets
+
+::: incremental
+-   We are using the data set "mtcars"
+
+-   This can be found [here](https://cran.r-project.org/web//packages//explore/vignettes/explore-mtcars.html)
+
+-   "mtcars" is a data set that contains the information 32 different car models from a 1974 Motor Trend US magazine
+:::
+
+# Data
+
+```{r, message = FALSE, warning = FALSE}
+mtcars |> str()
+```
+
+# Table
+
+Engine cylinder alignment
+
+```{r, message = FALSE, warning = FALSE}
+mtcars1 <- within(mtcars, {
+    vs <- factor(vs, labels = c("V-shaped", "Straight"))
+    })
+count_vs <- table(mtcars1$vs)
+#print(count_vs)
+
+
+ggplot(data = mtcars1, aes(x = vs), y = count_vs) +
+  geom_bar() +
+  labs(title = "Count of Engine Cylinder Alignment", x = "Alignment", y = "Number of Cars")
+# 0 == v-shaped ; 1 == straight
+```
+
+# Graph
+
+::: incremental
+```{r, message = FALSE, warning = FALSE}
+ggplot(data = mtcars, aes(x = disp, y = mpg)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(title = "Miles Per Gallon vs Displacement", x = "Displacement", y = "Miles Per Gallon")
+```
+
+Here, we see there seems to be some negative correlation between mpg and disp
+:::
+
+# Corrplot
+
+```{r}
+mtcars |>
+  cor() |>
+  round(3) |> 
+  corrplot.mixed(order = "AOE")
+```
